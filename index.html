@@ -123,7 +123,7 @@ body.drop{outline:3px solid var(--act);outline-offset:-3px}
       <div class="tools">
         <button id="reset" hidden>Reset zoom</button>
         <div class="seg" role="group" aria-label="Graph layout" id="view"><button data-v="stack">Separate graphs</button><button data-v="one">One graph</button></div>
-        <div class="seg" role="group" aria-label="What to show" id="mode"><button data-v="log">Whole log</button><button data-v="pull">Pull only</button><button data-v="full">Whole recording</button></div>
+        <div class="seg" role="group" aria-label="What to show" id="mode"><button data-v="pull">Pull only</button><button data-v="full">Whole recording</button><button data-v="log">Whole log</button></div>
         <div class="seg" role="group" aria-label="Horizontal axis" id="axis"><button data-v="time">Time</button><button data-v="rpm">RPM</button></div>
       </div></div>
     <div id="work"><div id="side"></div><div id="graphs"></div></div>
@@ -290,9 +290,16 @@ const MAIN=['Boost','Target','RPM','Pedal','Throttle','WGDC','AFR','Timing'];
 const LABEL={Boost:'Boost',Target:'Target',RPM:'RPM',WGDC:'Wastegate duty'};
 const chans=p=>(p.ch==='ign'?igns():p.ch).filter(c=>L.names.includes(c));
 
-let L,ui=Object.assign({press:'psi',temp:'F',view:'stack',mode:'pull',mode1:'log',one:MAIN,axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
+let L,ui=Object.assign({press:'psi',temp:'F',view:'stack',mode:'pull',oneMode:'pull',one:MAIN,axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
 let last=0,hot=null;
-const single=()=>ui.view==='one', scope=()=>single()?ui.mode1:ui.mode, whole=()=>single()&&ui.mode1==='log', ax=()=>whole()?'time':ui.axis;
+const single=()=>ui.view==='one', scope=()=>single()?ui.oneMode:ui.mode, whole=()=>single()&&ui.oneMode==='log', ax=()=>whole()?'time':ui.axis;
+// Several runs on one graph sit side by side: each part is shifted by its own offset. One run needs no layout.
+const layout=()=>{
+  if(!single()||ax()==='rpm')return null;
+  if(whole())return L.runs.map(r=>({r,a:r.a,b:r.b,off:-L.t[0]}));
+  if(sel.length<2)return null;
+  let pos=0;return sel.map(id=>{const r=run(id);let a=r.a,b=r.b;if(ui.oneMode==='pull'&&r.p){while(L.t[a]<r.t0-.5)a++;while(L.t[b]>L.t[r.p[1]]+1)b--}const q={r,a,b,off:pos-L.t[a]};pos+=L.t[b]-L.t[a]+.4;return q});
+};
 const mainRun=()=>run(sel.includes(last)?last:sel[0]);
 const save=()=>store.set('ui',{...ui,from:undefined,to:undefined});
 const one=()=>sel.length===1, run=id=>L.runs[id-1];
@@ -350,13 +357,13 @@ function table(){
 const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety')?.[1])||0;
 function notes(){
   const o=[],lim=safety();
-  for(const id of whole()?L.runs.filter(r=>r.p).map(r=>r.id):single()?[mainRun().id]:sel){const r=run(id),s=S[id];
+  for(const id of whole()?L.runs.filter(r=>r.p).map(r=>r.id):single()&&!layout()?[mainRun().id]:sel){const r=run(id),s=S[id];
     const pk=Math.max(s.boost,isNaN(s.after)?-1:s.after);if(r.p&&lim&&pk>lim)o.push([1,`Run ${id} reached ${psi(pk)} ${pu()}${s.boost<=lim||s.after>s.boost?' just after lifting off':''}. The BoostSafety setting in this log is ${bar()?`${psi(lim)} bar (${n0(lim)} psi)`:`${n0(lim)} psi`}.`]);
     if(s.over>3){const i=s.overAt,w=val(r,'WGDC',i);o.push([1,`Run ${id} went ${psi(s.over)} ${pu()} over its boost target: ${psi(val(r,'Boost',i))} against ${psi(val(r,'Target',i))} at ${n1(L.t[i]-r.t0)} s${isNaN(w)?'':`, with wastegate duty at ${n0(w)}%`}.`])}
     if(r.stale.size)o.push([1,`Run ${id}: ${r.stale.size} channels held one value while the engine revved through the pull, including throttle, AFR, timing, load and fuel pressure. They were not updating, so they are left out here. RPM, boost, pedal and speed are live.`]);
     if(s.gap)o.push([0,`Run ${id} has a ${n1(s.gap)} second hole in the data during the pull.`]);
     if(!r.p)o.push([0,`Run ${id} has no pull. The whole recording is shown.`])}
-  if(single()&&!whole()&&sel.length>1)o.push([0,`One graph shows one run at a time, here run ${mainRun().id}. Use Separate graphs to lay runs over each other.`]);
+  if(single()&&ax()==='rpm'&&sel.length>1)o.push([0,`By RPM, one graph shows one run at a time, here run ${mainRun().id}. Use Separate graphs to lay runs over each other.`]);
   if(ax()==='rpm'&&sel.some(id=>run(id).p))o.push([0,'By RPM shows the longest climb through the revs in each pull, without the shifts.']);
   $('notes').innerHTML=o.map(([w,t])=>`<li>${w?'<b class="w">Warning</b>':'<b>Note</b>'}${esc(t)}</li>`).join('');
 }
@@ -368,7 +375,7 @@ function xs(r){ // sample indexes and x positions for the current axis
 }
 function domain(){
   if(zoom)return zoom;
-  if(whole())return[0,L.t[L.n-1]-L.t[0]];
+  const lay=layout();if(lay)return[L.t[lay[0].a]+lay[0].off,L.t[lay.at(-1).b]+lay.at(-1).off];
   const R=single()?[mainRun()]:sel.map(run);
   if(ax()==='rpm'){const v=R.flatMap(r=>xs(r)[1]);return v.length?[Math.floor(Math.min(...v)/250)*250,Math.ceil(Math.max(...v)/250)*250]:[0,1]}
   if(scope()==='pull'&&R.some(r=>r.p))return[-.5,Math.max(...R.map(r=>r.p?S[r.id].dur:0))+1];
@@ -380,13 +387,13 @@ function series(p){
   if(one()){const r=run(sel[0]),[i,x]=xs(r);const used=[];return chans(p).map(c=>{let k=order().indexOf(c)%8;while(used.includes(k)&&used.length<8)k=(k+1)%8;used.push(k);return{key:p.id+'|'+c,name:LABEL[c]||c,color:`var(--s${k})`,i,x,c,y:i.map(j=>conv(c,val(r,c,j))),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}})}
   return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,c:c[0],y:i.map(j=>p.ch==='ign'?Math.max(...c.map(k=>val(r,k,j))):conv(c[0],val(r,c[0],j))),stale:r.stale.has(c[0])}});
 }
-const HINT='Move over a graph to read values. Drag to zoom, double-click to reset. Click a name above a graph to hide its line.',HINT1='Tick channels to show them. Hover over a name to pick out its line and see its scale. Drag on the graph to zoom, double-click to reset. Drag the strip below it to move along.';
+const HINT='Move over a graph to read values. Drag to zoom, double-click to reset. Click a name above a graph to hide its line.',HINT1='Shows the runs ticked in the table. Tick channels to show them. Hover over a name to pick out its line and see its scale. Drag on the graph to zoom, double-click to reset. Drag the strip below it to move along.';
 function graphs(){
   notes();
   const P=panels(),none=ax()==='rpm'&&!(single()?[mainRun().id]:sel).some(id=>run(id).p);
-  $('h-graph').textContent=whole()?'Whole log on one graph':single()?`Run ${mainRun().id} on one graph`:one()?`Run ${sel[0]} graphs`:`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} compared`;
+  $('h-graph').textContent=whole()?'Whole log on one graph':single()?(layout()?`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} on one graph`:`Run ${mainRun().id} on one graph`):one()?`Run ${sel[0]} graphs`:`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} compared`;
   for(const [g,v] of[['view',ui.view],['mode',scope()],['axis',ui.axis]])$(g).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  $('mode').style.display=ax()==='rpm'?'none':'';$('axis').style.display=whole()?'none':'';$('mode').firstChild.style.display=single()?'':'none';$('mode').classList.toggle('two',!single());
+  $('mode').style.display=ax()==='rpm'?'none':'';$('axis').style.display=whole()?'none':'';$('mode').querySelector('[data-v=log]').style.display=single()?'':'none';
   $('hint').textContent=single()?HINT1:HINT;$('reset').hidden=!zoom;
   const known=new Set(PANELS.flatMap(p=>chans(p))),rest=L.names.filter(c=>!known.has(c));
   const held=document.activeElement?.closest?.('#side')&&document.activeElement.dataset.id;
@@ -441,7 +448,7 @@ const UNIT1={RPM:'rpm',Pedal:'%',Throttle:'%',WGDC:'%',WGDC_FF:'%',Timing:'°',S
 function oneGraph(){
   const list=order(),r=mainRun();let i,x;
   const own=[];for(const q of L.runs)for(let k=q.a;k<=q.b;k++)own[k]=q;
-  if(whole()){i=own.map((q,k)=>k).filter(k=>own[k]);x=i.map(k=>L.t[k]-L.t[0])}else[i,x]=xs(r);
+  const lay=layout();if(lay){i=[];x=[];for(const q of lay)for(let k=q.a;k<=q.b;k++){i.push(k);x.push(L.t[k]+q.off)}}else[i,x]=xs(r);
   const s=list.map((c,k)=>({key:'one|'+c,c,name:LABEL[c]||c,color:`var(--s${k%8})`,dash:DASH[(k>>3)%5],i,x,y:i.map(j=>conv(c,val(own[j],c,j)))}));
   const span={};for(const q of s){const g=span[family(q.c)]??=[Infinity,-Infinity];for(const v of q.y)if(!isNaN(v)){g[0]=Math.min(g[0],v);g[1]=Math.max(g[1],v)}}
   for(const g in span){let [lo,hi]=span[g];if(g==='pct'){lo=0;hi=Math.max(100,hi)}if(g==='boost'||g==='ign')lo=Math.min(0,lo);if(!(hi>lo)){lo=(isFinite(lo)?lo:0)-1;hi=lo+2}span[g]=[lo,hi+(hi-lo)*.03]}
@@ -453,7 +460,7 @@ function oneGraph(){
     +s.map(q=>`<label class="item ch" data-k="${esc(q.key)}" data-c="${esc(q.c)}"><input type="checkbox" ${ui.one.includes(q.c)?'checked':''}><svg viewBox="0 0 22 6" aria-hidden="true"><path d="M0 3H22" stroke="${q.color}" stroke-width="2.5" stroke-dasharray="${q.dash}"/></svg><span>${esc(q.name)} <small>${esc(unitOf(q.c,UNIT1[q.c]||(/^Ign_/.test(q.c)?'°':'')))}</small></span><output></output></label>`).join('')+'</div>';
   $('side').append(list1);
   $('graphs').append(f);
-  const o={f:$('work'),svg:f.querySelector('svg'),s,span,own,draw:drawOne,nav:f.querySelector('#nav')};drawn=[o];drawOne(o);
+  const o={f:$('work'),svg:f.querySelector('svg'),s,span,own,lay,draw:drawOne,nav:f.querySelector('#nav')};drawn=[o];drawOne(o);
   const pick=c=>{if(hot!==c){hot=c;drawOne(o);cursor(cur)}};
   const box=list1.querySelector('.list'),name=e=>e.target.closest('.ch')?.dataset.c||null;
   box.addEventListener('pointerover',e=>{if(e.pointerType!=='touch'){const c=name(e);pick(ui.one.includes(c)?c:null)}});
@@ -465,14 +472,16 @@ function oneGraph(){
   if(o.nav)slider(o);
 }
 function drawOne(o){
-  const {svg,s,span}=o,W=svg.clientWidth||600,H=W<600?320:Math.min(720,Math.max(440,innerHeight-190)),T=whole()?36:15,[x0,x1]=domain(),on=s.filter(q=>ui.one.includes(q.c));
+  const {svg,s,span,lay}=o,side=lay&&!whole(),W=svg.clientWidth||600,H=W<600?320:Math.min(720,Math.max(440,innerHeight-190)),T=lay?36:15,[x0,x1]=domain(),on=s.filter(q=>ui.one.includes(q.c));
   svg.style.height=H+'px';
   const X=o.X=v=>ML+(v-x0)/(x1-x0)*(W-ML-MR);o.Yc=(c,v)=>{const [lo,hi]=span[family(c)];return H-MB-(v-lo)/(hi-lo)*(H-MB-T)};
   const lead=on.find(q=>q.c===hot)||on.find(q=>q.c===o.lead)||on[0];
   let h=`<defs><clipPath id="cl-one"><rect x="${ML}" y="0" width="${W-ML-MR}" height="${H-MB+2}"/></clipPath></defs>`;
   if(lead){const [lo,hi]=span[family(lead.c)];for(const v of ticks(lo,hi,5)){const y=o.Yc(lead.c,v);h+=`<line x1="${ML}" x2="${W-MR}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${ML-8}" y="${y+4}" text-anchor="end">${v>=1000?v.toLocaleString('en-US'):v}</text>`}}
-  const xt=ticks(x0,x1,W<600?4:12);xt.forEach((v,k)=>{const e=X(v)>W-MR-12;h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-MB}" stroke="var(--grid)"/><text x="${X(v)}" y="${H-5}" text-anchor="${e?'end':'middle'}">${ax()==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
-  if(whole())for(const r of L.runs){const a=Math.max(x0,L.t[r.a]-L.t[0]),b=Math.min(x1,L.t[r.b]-L.t[0]);if(b<=a)continue;const w=X(b)-X(a);h+=`<rect x="${X(a)}" y="${T-4}" width="${w}" height="${H-MB-T+4}" fill="none" stroke="var(--line)"/>`+(w>14?`<text class="strong" x="${(X(a)+X(b))/2}" y="${T-9}" text-anchor="middle">${w>48?'Run '+r.id:r.id}</text>`:'')}
+  const xt=side?[]:ticks(x0,x1,W<600?4:12);xt.forEach((v,k)=>{const e=X(v)>W-MR-12;h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-MB}" stroke="var(--grid)"/><text x="${X(v)}" y="${H-5}" text-anchor="${e?'end':'middle'}">${ax()==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
+  if(lay)for(const q of lay){const r=q.r,a=Math.max(x0,L.t[q.a]+q.off),b=Math.min(x1,L.t[q.b]+q.off);if(b<=a)continue;const w=X(b)-X(a);
+    if(side){const z=r.t0+q.off;for(const v of ticks(a-z,b-z,Math.max(1,Math.round(w/75))))h+=`<line x1="${X(v+z)}" x2="${X(v+z)}" y1="${T}" y2="${H-MB}" stroke="var(--${v?'grid':'dim'})"/>`+(X(v+z)<X(b)-8||b===x1?`<text x="${X(v+z)}" y="${H-5}" text-anchor="middle">${v}</text>`:'')}
+    h+=`<rect x="${X(a)}" y="${T-4}" width="${w}" height="${H-MB-T+4}" fill="none" stroke="var(--line)"/>`+(w>14?`<text class="strong" x="${(X(a)+X(b))/2}" y="${T-9}" text-anchor="middle">${w>48?'Run '+r.id:r.id}</text>`:'')}
   else if(ax()==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H-MB}" stroke="var(--dim)"/>`;
   h+=`<rect x="${ML}" y="${T}" width="${W-ML-MR}" height="${H-MB-T}" fill="none" stroke="var(--line)"/><g clip-path="url(#cl-one)">`;
   for(const q of on.filter(q=>q!==lead).concat(lead||[])){let d='',up=1;q.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
@@ -480,7 +489,7 @@ function drawOne(o){
       d+=(up?'M':'L')+X(q.x[k]).toFixed(1)+' '+o.Yc(q.c,v).toFixed(1);up=0});
     h+=`<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.c===hot?3:1.8}" stroke-dasharray="${q.dash}" opacity="${hot&&q.c!==hot?.18:1}" stroke-linejoin="round"/>`}
   svg.innerHTML=h+`</g><rect class="box" y="${T}" height="${H-MB-T}" fill="var(--ink)" opacity=".12" width="0"/><g class="cur" style="display:none"><line y1="${T}" y2="${H-MB}" stroke="var(--ink)"/><text class="strong" y="12"></text>${on.map(q=>`<circle r="4" fill="${q.color}" stroke="var(--bg)" stroke-width="1.5"/>`).join('')}</g>`;
-  o.live=on;o.W=W;o.inv=px=>x0+(px-ML)/(W-ML-MR)*(x1-x0);
+  o.say=side?x=>{const q=lay.find(q=>x>=L.t[q.a]+q.off-.01&&x<=L.t[q.b]+q.off+.01);return q?`Run ${q.r.id}: ${n1(x-q.off-q.r.t0,2)} s`:''}:null;o.live=on;o.W=W;o.inv=px=>x0+(px-ML)/(W-ML-MR)*(x1-x0);
   const mates=lead?on.filter(q=>family(q.c)===family(lead.c)).map(q=>q.name):[];
   o.f.querySelector('.scale').innerHTML=lead?`<span>Scale on the left: <b>${esc(mates.join(', '))}</b> ${esc(unitOf(lead.c,UNIT1[lead.c]||''))}</span><span>Other lines each have their own scale, so compare their shapes, not their heights.</span>`:'<span>No channels are on. Select one below.</span>';
   $('reset').hidden=!zoom;if(o.nav)drawNav(o);
@@ -494,7 +503,7 @@ function drawNav(o){
 }
 function slider(o){
   const n=o.nav,at=e=>{const [a,b]=ends(o),W=n.clientWidth;return a+(e.clientX-n.getBoundingClientRect().left-ML)/(W-ML-MR)*(b-a)};let g=null;
-  const set=(p,q)=>{const [a,b]=ends(o),min=Math.min(.3,b-a),w=Math.max(min,q-p);p=Math.min(Math.max(a,p),b-w);q=Math.min(b,p+w);zoom=p<=a+1e-6&&q>=b-1e-6&&(whole()||scope()==='full')?null:[p,q];drawOne(o);cursor(null)};
+  const set=(p,q)=>{const [a,b]=ends(o),min=Math.min(.3,b-a),w=Math.max(min,q-p);p=Math.min(Math.max(a,p),b-w);q=Math.min(b,p+w);zoom=p<=a+1e-6&&q>=b-1e-6&&(o.lay||scope()==='full')?null:[p,q];drawOne(o);cursor(null)};
   n.addEventListener('pointerdown',e=>{const [a,b]=ends(o),v=at(e),[p,q]=domain().map((k,i)=>i?Math.min(b,k):Math.max(a,k)),tol=14*(b-a)/n.clientWidth;n.setPointerCapture(e.pointerId);
     g=Math.abs(v-q)<=tol&&Math.abs(v-q)<=Math.abs(v-p)?{k:'r',p,q}:Math.abs(v-p)<=tol?{k:'l',p,q}:{k:'m',w:q-p,off:v>p&&v<q?v-p:(q-p)/2};if(g.k==='m'&&!(v>p&&v<q))set(v-g.off,v-g.off+g.w)});
   n.addEventListener('pointermove',e=>{if(!g)return;const v=at(e);if(g.k==='m')set(v-g.off,v-g.off+g.w);else if(g.k==='l')set(Math.min(v,g.q-.3),g.q);else{const [a,b]=ends(o),q=Math.min(b,Math.max(v,g.p+.3));set(g.p,q)}});
@@ -507,7 +516,7 @@ function cursor(x){
   cur=x;for(const o of drawn){
     const g=o.svg.querySelector('.cur'),[x0,x1]=domain(),on=x!=null&&x>=x0&&x<=x1;g.style.display=on?'':'none';
     const dots=g.querySelectorAll('circle'),t=g.querySelector('text');
-    if(on){const px=o.X(x);g.querySelector('line').setAttribute('x1',px);g.querySelector('line').setAttribute('x2',px);t.setAttribute('x',px);t.setAttribute('text-anchor',px>o.W-60?'end':px<80?'start':'middle');t.textContent=ax()==='rpm'?Math.round(x).toLocaleString('en-US')+' rpm':n1(x,2)+' s'}
+    if(on){const px=o.X(x);g.querySelector('line').setAttribute('x1',px);g.querySelector('line').setAttribute('x2',px);t.setAttribute('x',px);t.setAttribute('text-anchor',px>o.W-60?'end':px<80?'start':'middle');t.textContent=o.say?o.say(x):ax()==='rpm'?Math.round(x).toLocaleString('en-US')+' rpm':n1(x,2)+' s'}
     o.f.querySelectorAll('output').forEach(e=>e.textContent='');
     if(on)o.live.forEach((s,k)=>{const j=near(s,x),v=j<0?NaN:s.y[j],ok=!isNaN(v);dots[k].style.display=ok?'':'none';if(ok){dots[k].setAttribute('cx',o.X(s.x[j]));dots[k].setAttribute('cy',o.Yc?o.Yc(s.c,v):o.Y(v))}
       const e=[...o.f.querySelectorAll('[data-k]')].find(b=>b.dataset.k===s.key)?.querySelector('output');if(e)e.textContent=show(s.c,v)})}
@@ -543,12 +552,12 @@ function settings(){
 }
 
 /* ---------- controls ---------- */
-const change=id=>{zoom=null;if(id&&whole()){const r=run(id),m=(L.t[r.b]-L.t[r.a])*.03;zoom=[L.t[r.a]-L.t[0]-m,L.t[r.b]-L.t[0]+m]}overview();table();graphs();if($('d-rows').open)rows()};
-$('over').addEventListener('click',e=>{const id=+e.target.dataset?.id;if(id){const solo=!(e.ctrlKey||e.metaKey||e.shiftKey);toggle(id,solo);change(solo&&id)}});
+const change=()=>{zoom=null;if(whole()){ui.oneMode='pull';save()}overview();table();graphs();if($('d-rows').open)rows()};
+$('over').addEventListener('click',e=>{const id=+e.target.dataset?.id;if(id){const solo=!(e.ctrlKey||e.metaKey||e.shiftKey);toggle(id,solo);change()}});
 $('runs').addEventListener('click',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;const id=+tr.dataset.id;
-  if(e.target.closest('label')){if(e.target.tagName!=='INPUT')return;toggle(id);change();$('c'+id).focus()}else{toggle(id,true);change(id)}});
+  if(e.target.closest('label')){if(e.target.tagName!=='INPUT')return;toggle(id);change();$('c'+id).focus()}else{toggle(id,true);change()}});
 $('view').onclick=e=>{const v=e.target.dataset.v;if(v){ui.view=v;zoom=null;hot=null;save();graphs()}};
-$('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui[single()?'mode1':'mode']=v;zoom=null;save();graphs()}};
+$('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui[single()?'oneMode':'mode']=v;zoom=null;save();graphs()}};
 $('axis').onclick=e=>{const v=e.target.dataset.v;if(v){ui.axis=v;zoom=null;save();graphs()}};
 $('reset').onclick=()=>{zoom=null;redraw()};
 $('side').addEventListener('change',e=>{const {p,x}=e.target.dataset;if(e.target.id==='more'){if(!e.target.value)return;ui.extra=[...ui.extra,e.target.value]}else if(p)ui.show=ui.show.includes(p)?ui.show.filter(k=>k!==p):[...ui.show,p];else if(x)ui.extra=ui.extra.filter(c=>c!==x);else return;save();graphs()});

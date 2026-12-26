@@ -10,7 +10,7 @@ Open `index.html` in a browser and drop in a log.
 - Run table: peak boost, typical AFR, largest timing correction, intake temperature, speed range and an adjustable speed split (such as 60–80 mph)
 - Graphs with a shared cursor and drag-to-zoom: boost against target, RPM, pedal, throttle, wastegate duty, AFR, timing, fuel pressure and more
 - Overlay up to 6 runs, by time or by RPM
-- One-graph view with every channel laid over the others, for the whole log or one run, with each line switched on or off
+- One-graph view with every channel laid over the others, for the runs you tick or the whole log, with each line switched on or off
 - Flags boost over target or over the BoostSafety setting, gaps in the data, and channels that stopped updating
 - Switch between psi and bar, and between °F and °C
 - Raw values table and the JB4 settings stored in the log
