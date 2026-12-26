@@ -82,6 +82,7 @@ svg text.strong{fill:var(--ink);font-weight:600}
 #hint{color:var(--dim);padding:3px 8px;border-top:1px solid var(--line);background:var(--chrome)}
 
 details{border:1px solid var(--line);background:var(--bg)}
+#tip{position:fixed;left:0;top:0;z-index:5;pointer-events:none;background:var(--field);color:var(--ink);border:1px solid var(--dim);padding:5px 8px 6px;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,.25);max-width:calc(100vw - 16px)}#tip[hidden]{display:none}#tip b{display:block;margin-bottom:3px}#tip .rows{display:grid;grid-auto-flow:column;gap:1px 16px}#tip .rows div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px;align-items:center;line-height:17px;white-space:nowrap}#tip svg{width:18px;height:6px;display:block}#tip span{overflow:hidden;text-overflow:ellipsis}#tip strong{text-align:right;font-variant-numeric:tabular-nums}#tip small{color:var(--dim);font-weight:400}
 summary{cursor:pointer;font-weight:600;padding:5px 8px;background:var(--chrome)}
 details[open]>summary{border-bottom:1px solid var(--line)}
 details>.tools{padding:6px 8px}details ul{padding:4px 8px 8px 26px;max-width:100ch}
@@ -136,12 +137,15 @@ body.drop{outline:3px solid var(--act);outline-offset:-3px}
     <ul>
       <li>A block of all-zero rows, a repeated header, or a long time gap starts a new run.</li>
       <li>A pull is the stretch where the pedal is at 50% or more for at least 1.2 seconds. Time 0 on the graphs is the moment the pedal goes down.</li>
-      <li>AFR and timing correction figures only count samples at 10 psi (0.7 bar) or more with the pedal down.</li>
+      <li>AFR and timing figures only count samples at 10 psi (0.7 bar) or more with the pedal down.</li>
+      <li>The Ign_2 to Ign_6 columns hold small timing corrections in some logs and each cylinder's full timing in others. If they sit close to the main timing value, they are shown as timing by cylinder.</li>
+      <li>High-pressure fuel is approximate. The JB4 logs a small number, and N54 guides put one unit at about 150 psi (10 bar). That scale is used for every car here but is not confirmed for newer engines. Raw values show the logged number.</li>
       <li>The log is taken to be in psi, °F and mph. Switching to bar or °C converts the timeline, table, notes and graphs. Raw values and stored settings stay as the JB4 wrote them.</li>
       <li>If throttle, AFR, timing, load and fuel pressure all stand still while the engine revs through a pull, those channels are treated as not updating and left out.</li>
       <li>The split time is good to about one sample either way.</li>
     </ul></details>
 </main>
+<div id="tip" aria-hidden="true" hidden></div>
 <footer>
   <p>For viewing logs only, not tuning advice. Not affiliated with Burger Motorsports. Logs stay in your browser.</p>
   <details id="legal"><summary>Disclaimer and privacy</summary>
@@ -176,7 +180,10 @@ const store={get(k){try{return JSON.parse(localStorage.getItem('jb4.'+k))}catch{
 // Other JB4 versions name the same channels differently; bring them to one name.
 const ALIAS={rpm:'RPM',enginespeed:'RPM',boost:'Boost',ecuboost:'ECU Boost',ecupsi:'ECU Boost',target:'Target',boosttarget:'Target',pedal:'Pedal',throttle:'Throttle',iat:'IAT',wgdc:'WGDC',
 fuelphigh:'FuelP High',fph:'FuelP High',fuelplow:'FuelP Low',fpl:'FuelP Low',timing:'Timing',ign1:'Timing',timingavg:'Timing Avg',avgign:'Timing Avg',afr:'AFR',gear:'GEAR',load:'Load',map:'Map',
-fueltrims:'Fuel Trims',trims:'Fuel Trims',speed:'Speed',mph:'Speed',gpsspeed:'GPS Speed',oiltemp:'Oil Temp',watertemp:'Water Temp',transtemp:'Trans Temp',ign2:'Ign_2',ign3:'Ign_3',ign4:'Ign_4',ign5:'Ign_5',ign6:'Ign_6',ign7:'Ign_7',ign8:'Ign_8'};
+fueltrims:'Fuel Trims',trims:'Fuel Trims',speed:'Speed',mph:'Speed',gpsspeed:'GPS Speed',oiltemp:'Oil Temp',watertemp:'Water Temp',transtemp:'Trans Temp',ign2:'Ign_2',ign3:'Ign_3',ign4:'Ign_4',ign5:'Ign_5',ign6:'Ign_6',ign7:'Ign_7',ign8:'Ign_8',
+// Short names from JB4s before the Pro. The columns are the same ones in the same order; 2015 firmware calls WGDC "pwm".
+fuelen:'Fuel Enrich',pwm:'WGDC',ff:'WGDC_FF',dutycycle:'Duty Cycle',calctorque:'Calc Torque',dmebt:'ECU Target',meth:'Meth Flow',clock:'Clock',cps:'CPS',afr2:'AFR2',oilf:'Oil Temp',waterf:'Water Temp',transf:'Trans Temp',e85:'E85',boost2:'Boost2',trims2:'Fuel Trims2',
+aux1:'Aux_1',aux2:'Aux_2',aux3:'Aux_3',aux4:'Aux_4',aux5:'Aux_5',aux6:'Aux_6',maf:'MAF',maf2:'MAF2'};
 const bare=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''), median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:NaN};
 
 function parse(name,text,unit){
@@ -201,15 +208,21 @@ function parse(name,text,unit){
   for(const c in cols)for(let i=0;i<n;i++)cols[c][i]??=NaN;
   if(cols.GEAR)cols.GEAR=cols.GEAR.map(g=>g>=1&&g<=10?g:NaN);
   const dts=[];for(let i=1;i<n;i++)if(!brk.has(i)&&T[i]>T[i-1])dts.push(T[i]-T[i-1]);
-  // A JB4 samples many times a second, so steps of about 1 can only be tenths of a second.
-  const scale=unit==='auto'?(median(dts)>=.4?.1:1):+unit, dt=median(dts)*scale;
+  // JB4 timestamps are tenths of a second. Only steps too small for that (over 50 samples a second) are read as seconds.
+  const scale=unit==='auto'?(median(dts)>=.2?.1:1):+unit, dt=median(dts)*scale;
   for(let i=1;i<n;i++)if(T[i]<T[i-1]||(T[i]-T[i-1])*scale>3)brk.add(i);
   let off=0;const t=[];for(let i=0;i<n;i++){if(i&&T[i]<T[i-1])off+=T[i-1]-T[i]+10;t.push((T[i]+off)*scale)}
   const cuts=[...brk].filter(b=>b>0&&b<n).sort((a,b)=>a-b),recs=[];let a=0;for(const c of[...cuts,n]){if(c-a>=3)recs.push([a,c-1]);a=c}
   const names=Object.keys(cols).filter(c=>cols[c].some(v=>v));
-  const L={name,meta,cols,names,t,n,dt,scale,recs};L.runs=findRuns(L);return L;
+  const L={name,meta,cols,names,t,n,dt,scale,recs};L.cyl=ownTiming(L);L.runs=findRuns(L);return L;
 }
 
+// Ign_2 and up hold small corrections in some logs and each cylinder's full timing in others. They are full timing when they sit nearer to Timing than to zero.
+function ownTiming({cols,names,n}){
+  const g=names.filter(c=>/^Ign_\d$/.test(c));if(!g.length||!cols.Timing)return false;let own=0,all=0;
+  for(const load of[1,0]){for(let i=0;i<n;i++){const t=cols.Timing[i];if(load&&!(cols.Pedal?.[i]>=50&&cols.Boost?.[i]>=5)||!(Math.abs(t)>=3))continue;const v=median(g.map(c=>cols[c][i]));all++;if(Math.abs(v-t)<Math.abs(v))own++}if(all>=8)break}
+  return own>all/2;
+}
 function findRuns(L){
   const {t,cols}=L,ped=cols.Pedal||cols.Throttle,rpm=cols.RPM,out=[];
   const lo=(c,a,b)=>{let m=Infinity;for(let i=a;i<=b;i++)if(c[i]<m)m=c[i];return m},hi=(c,a,b)=>{let m=-Infinity;for(let i=a;i<=b;i++)if(c[i]>m)m=c[i];return m};
@@ -235,20 +248,21 @@ function findRuns(L){
 }
 const val=(r,c,i)=>{const a=L.cols[c];return !a||r.stale.has(c)&&i>=r.old[0]&&i<=r.old[1]?NaN:a[i]};
 const range=(r,c,a,b)=>{const o=[];for(let i=a;i<=b;i++){const v=val(r,c,i);if(!isNaN(v))o.push(v)}return o};
-const igns=()=>L.names.filter(c=>/^Ign_\d$/.test(c));
+const igns=()=>[...L.cyl?['Timing']:[],...L.names.filter(c=>/^Ign_\d$/.test(c))];
 
 function stats(r){
   const s={},T=L.t,[a,b]=r.p||[r.a,r.b],f=c=>range(r,c,a,b),v0=c=>f(c)[0],v1=c=>f(c).at(-1);
   // Only maps with a full boost target (not a small add-on figure) can be checked against it.
   s.over=0;if(r.p)for(let i=a;i<=b;i++){const g=val(r,'Target',i),v=val(r,'Boost',i);if(g>=10&&v-g>s.over){s.over=v-g;s.overAt=i}}
   s.map=median(range(r,'Map',r.a,r.b));s.dur=T[b]-T[a];
-  s.ped=median(f('Pedal'));s.spd=[v0('Speed'),Math.max(...f('Speed'))];s.rpm=[v0('RPM'),Math.max(...f('RPM'))];s.iat=[v0('IAT'),v1('IAT')];
+  s.ped=median(f('Pedal'));s.spd=[v0('Speed'),Math.max(...f('Speed'))];s.rpm=[Math.min(...f('RPM')),Math.max(...f('RPM'))];s.iat=[v0('IAT'),v1('IAT')];
   const B=f('Boost');s.boost=B.length?Math.max(...B):NaN;
   let e=b;while(e<r.b&&T[e+1]-T[b]<=.6)e++;s.after=r.p&&e>b?Math.max(...range(r,'Boost',b,e)):NaN;
   if(r.p){
     const on=[];for(let i=a;i<=b;i++)if(!(L.cols.Boost?.[i]<10))on.push(i);
     s.afr=median(on.map(i=>val(r,'AFR',i)).filter(v=>!isNaN(v)));
     s.cor=-1;for(const c of igns())for(const i of on){const v=val(r,c,i);if(v>s.cor){s.cor=v;s.corC=c}}if(s.cor<0)s.cor=NaN;
+    if(L.cyl){s.cor=median(igns().flatMap(c=>on.map(i=>val(r,c,i))).filter(v=>!isNaN(v)));s.corC=''}
     const V=L.cols.Speed||L.cols['GPS Speed'];
     if(V){let i=a;while(i<=b&&V[i]<ui.from)i++;let j=i;while(j<=b&&V[j]<ui.to)j++;if(j<=b&&i<j&&(V[i]-ui.from<=1))s.split=T[j]-T[i]}
     s.gap=0;for(let i=a+1;i<=b;i++)s.gap=Math.max(s.gap,T[i]-T[i-1]);if(s.gap<5*L.dt)s.gap=0;
@@ -260,13 +274,13 @@ function stats(r){
 }
 
 /* ---------- units ---------- */
-// The log holds psi (high-side fuel in hundreds of psi) and °F. Values are converted only when shown.
+// The log holds psi (high-side fuel in steps of about 10 bar) and °F. Values are converted only when shown.
 const BAR=.0689476, KIND={Boost:'p','ECU Boost':'p',Boost2:'p',Target:'p','ECU Target':'p','FuelP Low':'p','FuelP High':'hp',IAT:'t','Oil Temp':'t','Water Temp':'t','Trans Temp':'t'};
 const bar=()=>ui.press==='bar', cel=()=>ui.temp==='C', pu=()=>bar()?'bar':'psi', tu=()=>cel()?'°C':'°F';
-const size=c=>({p:bar()?BAR:1,hp:bar()?BAR*100:1,t:cel()?5/9:1})[KIND[c]]||1; // how big one logged unit is once shown
+const size=c=>({p:bar()?BAR:1,hp:bar()?10:145,t:cel()?5/9:1})[KIND[c]]||1; // how big one logged unit is once shown
 const conv=(c,v)=>KIND[c]==='t'&&cel()?(v-32)*5/9:v*size(c);
-const unitOf=(c,other)=>({p:pu(),hp:bar()?'bar':'× 100 psi',t:tu()})[KIND[c]]||other;
-const show=(c,v)=>{const k=KIND[c];return isNaN(v)?'–':k==='p'?v.toFixed(bar()?2:1):k?v.toFixed(0):v%1||/^(AFR|Timing|Ign)/.test(c)?v.toFixed(1):v.toLocaleString('en-US')};
+const unitOf=(c,other)=>({p:pu(),hp:bar()?'bar approx.':'psi approx.',t:tu()})[KIND[c]]||other;
+const show=(c,v)=>{const k=KIND[c];return isNaN(v)?'–':k==='p'?v.toFixed(bar()?2:1):k==='hp'?(Math.round(v/10)*10).toLocaleString('en-US'):k?v.toFixed(0):v%1||/^(AFR|Timing|Ign)/.test(c)?v.toFixed(1):v.toLocaleString('en-US')};
 const psi=v=>show('Boost',conv('Boost',v));
 
 /* ---------- graph definitions ---------- */
@@ -277,7 +291,7 @@ const PANELS=[
  {id:'afr',name:'Air-fuel ratio',unit:'AFR',ch:['AFR'],h:116},
  {id:'timing',name:'Ignition timing',unit:'degrees of advance',ch:['Timing'],h:116},
  {id:'cor',name:'Timing corrections',unit:'degrees, by cylinder channel',ch:'ign',h:128,zero:1},
- {id:'hpfp',name:'High-pressure fuel',unit:'× 100 psi',ch:['FuelP High'],h:104},
+ {id:'hpfp',name:'High-pressure fuel',unit:'psi approx.',ch:['FuelP High'],h:104},
  {id:'lpfp',name:'Low-pressure fuel',unit:'psi',ch:['FuelP Low'],h:104},
  {id:'speed',name:'Road speed',unit:'mph',ch:['Speed','GPS Speed'],h:116},
  {id:'iat',name:'Intake air temperature',unit:'°F',ch:['IAT'],h:104},
@@ -307,6 +321,7 @@ const n1=(v,d=1)=>isNaN(v)||!isFinite(v)?'–':v.toFixed(d), n0=v=>n1(v,0);
 
 function load(name,text,keep){
   const N=parse(name,text,ui.unit);L=N;zoom=null;
+  Object.assign(PANELS.find(p=>p.id==='cor'),L.cyl?{name:'Timing by cylinder',unit:'degrees of advance'}:{name:'Timing corrections',unit:'degrees, by cylinder channel'});
   if(!keep){ // widest speed range that most pulls cover
     let best=0;const V=L.cols.Speed;ui.from=60;ui.to=80;
     if(V)for(let f=0;f<200;f+=10)for(let g=f+20;g<=200;g+=10){const k=L.runs.filter(r=>r.p&&V[r.p[0]]<=f&&Math.max(...V.slice(r.p[0],r.p[1]+1))>=g).length;if(k*k*(g-f)>best){best=k*k*(g-f);ui.from=f;ui.to=g}}
@@ -347,14 +362,14 @@ function overview(){
 }
 function table(){
   const b=L.runs.map(r=>S[r.id].split).filter(v=>v>0),fast=Math.min(...b);
-  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, ${pu()}</th><th>Typical AFR</th><th>Max timing corr.</th><th>Intake air, ${tu()}</th><th>${ui.from}–${ui.to} mph</th></tr>`;
+  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, ${pu()}</th><th>Typical AFR</th><th>${L.cyl?'Typical timing':'Max timing corr.'}</th><th>Intake air, ${tu()}</th><th>${ui.from}–${ui.to} mph</th></tr>`;
   const ab=(p)=>isNaN(p[0]??NaN)?'–':`${n0(p[0])} to ${n0(p[1])}`;
   $('runs').tBodies[0].innerHTML=L.runs.map(r=>{const s=S[r.id],on=sel.includes(r.id),m=isNaN(s.map)?'':'Map '+s.map;
     return `<tr data-id="${r.id}" class="${on?'on':''}"><td class="l"><div class="name"><label><input type="checkbox" id="c${r.id}" aria-label="Compare run ${r.id}" ${on?'checked':''}></label>${on&&!one()?`<i class="k" style="background:${hue(r.id)}"></i>`:''}<button>Run ${r.id}</button><span class="none">${m}</span></div></td>
     <td class="l">${r.p?`${n1(s.dur)} s${s.ped>=95?', full pedal':`, ${n0(s.ped)}% pedal`}`:'<span class="none">No pull</span>'}</td><td>${ab(s.spd)}</td><td>${ab(s.rpm)}</td>
     <td>${psi(s.boost)}${s.after>s.boost+.5?`<small>(${psi(s.after)} after lift)</small>`:''}</td><td>${n1(s.afr??NaN)}</td><td>${isNaN(s.cor??NaN)?'–':`${n1(s.cor)}°<small>${esc(s.corC)}</small>`}</td><td>${ab((s.iat||[]).map(v=>conv('IAT',v)))}</td><td>${s.split?`<span style="${s.split===fast&&b.length>1?'font-weight:700':''}">${n1(s.split)} s</span>`:'–'}</td></tr>`}).join('');
 }
-const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety')?.[1])||0;
+const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety'||bare(k)==='boostfailsafepsi')?.[1])||0;
 function notes(){
   const o=[],lim=safety();
   for(const id of whole()?L.runs.filter(r=>r.p).map(r=>r.id):single()&&!layout()?[mainRun().id]:sel){const r=run(id),s=S[id];
@@ -384,8 +399,8 @@ function domain(){
 function ticks(a,b,n){const st=(b-a)/n,p=10**Math.floor(Math.log10(st)),s=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=st),o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-6;v+=s)o.push(+v.toFixed(6));return o}
 const panels=()=>[...PANELS.filter(p=>ui.show.includes(p.id)&&!(p.id==='rpm'&&ui.axis==='rpm')),...ui.extra.filter(c=>L.names.includes(c)).map(c=>({id:'x-'+c,name:c,unit:'as logged',ch:[c],h:104}))].filter(p=>chans(p).length);
 function series(p){
-  if(one()){const r=run(sel[0]),[i,x]=xs(r);const used=[];return chans(p).map(c=>{let k=order().indexOf(c)%8;while(used.includes(k)&&used.length<8)k=(k+1)%8;used.push(k);return{key:p.id+'|'+c,name:LABEL[c]||c,color:`var(--s${k})`,i,x,c,y:i.map(j=>conv(c,val(r,c,j))),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}})}
-  return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,c:c[0],y:i.map(j=>p.ch==='ign'?Math.max(...c.map(k=>val(r,k,j))):conv(c[0],val(r,c[0],j))),stale:r.stale.has(c[0])}});
+  if(one()){const r=run(sel[0]),[i,x]=xs(r);const used=[];return chans(p).map(c=>{let k=order().indexOf(c)%8;while(used.includes(k)&&used.length<8)k=(k+1)%8;used.push(k);return{key:p.id+'|'+c,name:p.ch==='ign'&&L.cyl?'Cyl '+(c==='Timing'?1:c.slice(4)):LABEL[c]||c,color:`var(--s${k})`,i,x,c,y:i.map(j=>conv(c,val(r,c,j))),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}})}
+  return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,c:c[0],y:i.map(j=>p.ch==='ign'?(L.cyl?c.reduce((t,k)=>t+val(r,k,j),0)/c.length:Math.max(...c.map(k=>val(r,k,j)))):conv(c[0],val(r,c[0],j))),stale:r.stale.has(c[0])}});
 }
 const HINT='Move over a graph to read values. Drag to zoom, double-click to reset. Click a name above a graph to hide its line.',HINT1='Shows the runs ticked in the table. Tick channels to show them. Hover over a name to pick out its line and see its scale. Drag on the graph to zoom, double-click to reset. Drag the strip below it to move along.';
 function graphs(){
@@ -405,7 +420,7 @@ function graphs(){
   if(single())return oneGraph();
   for(const p of P){
     const f=document.createElement('figure'),all=series(p),live=all.filter(s=>!s.stale),cmp=!one(),c=chans(p);
-    const what=cmp&&p.ch==='ign'?'largest of all cylinder channels':cmp&&c.length>1?esc(LABEL[c[0]]||c[0])+' only':'';
+    const what=cmp&&p.ch==='ign'?(L.cyl?'average of all cylinders':'largest of all cylinder channels'):cmp&&c.length>1?esc(LABEL[c[0]]||c[0])+' only':'';
     f.innerHTML=`<figcaption><b>${esc(p.name)}</b><span>${[unitOf(c[0],p.unit),what].filter(Boolean).join(', ')}</span>${live.length>1||cmp||c.length>1?live.map(s=>`<button class="key" data-k="${esc(s.key)}" aria-pressed="${!ui.hide.includes(s.key)}"><i class="k" style="background:${s.color}"></i>${esc(s.name)}<output></output></button>`).join(''):`<span class="key" data-k="${esc(live[0]?.key||'')}"><output></output></span>`}</figcaption>`
       +(live.length?'<svg tabindex="0" role="img"></svg>':`<p class="gone">Not updating in ${one()?'this run':'these runs'}.</p>`);
     $('graphs').append(f);
@@ -443,8 +458,8 @@ function draw(o){
 const FIRST=[...MAIN,'IAT','FuelP High','FuelP Low','Speed','Load','Fuel Trims','GEAR','ECU Boost','Ign_2','Ign_3','Ign_4','Ign_5','Ign_6'],DASH=['','7 4','2 4','11 3 2 3','16 5'];
 const order=()=>[...FIRST.filter(c=>L.names.includes(c)),...L.names.filter(c=>!FIRST.includes(c))];
 // Channels in one family share a scale, so boost can be read against target and the cylinders against each other.
-const family=c=>/^(Boost|Boost2|ECU Boost|Target|ECU Target)$/.test(c)?'boost':/^(Pedal|Throttle|WGDC|WGDC_FF)$/.test(c)?'pct':/^Ign_\d$/.test(c)?'ign':/^(GPS )?Speed$/.test(c)?'speed':/^Fuel Trims/.test(c)?'trims':/^(Oil|Water|Trans) Temp$/.test(c)?'temps':c;
-const UNIT1={RPM:'rpm',Pedal:'%',Throttle:'%',WGDC:'%',WGDC_FF:'%',Timing:'°',Speed:'mph','GPS Speed':'mph'};
+const family=c=>/^(Boost|Boost2|ECU Boost|Target|ECU Target)$/.test(c)?'boost':/^(Pedal|Throttle|WGDC|WGDC_FF|Duty Cycle)$/.test(c)?'pct':/^Ign_\d$/.test(c)?'ign':/^(GPS )?Speed$/.test(c)?'speed':/^Fuel Trims/.test(c)?'trims':/^(Oil|Water|Trans) Temp$/.test(c)?'temps':c;
+const UNIT1={RPM:'rpm',Pedal:'%',Throttle:'%',WGDC:'%',WGDC_FF:'%','Duty Cycle':'%',Timing:'°',Speed:'mph','GPS Speed':'mph'};
 function oneGraph(){
   const list=order(),r=mainRun();let i,x;
   const own=[];for(const q of L.runs)for(let k=q.a;k<=q.b;k++)own[k]=q;
@@ -511,7 +526,20 @@ function slider(o){
   n.addEventListener('keydown',e=>{const [p,q]=domain(),w=q-p,k={ArrowLeft:[-.2,-.2],ArrowRight:[.2,.2],ArrowUp:[.15,-.15],ArrowDown:[-.2,.2]}[e.key];if(k){e.preventDefault();set(p+k[0]*w,q+k[1]*w)}});
 }
 function near(s,x){let b=-1,d=Infinity;for(let k=0;k<s.x.length;k++){const e=Math.abs(s.x[k]-x);if(e<d){d=e;b=k}}return d<=(ax()==='rpm'?150:Math.max(3*L.dt,.02))?b:-1}
-let cur=null;
+// The box beside the mouse: every visible line at that moment. When runs are compared, only the graph under it.
+let cur=null,mouse=null;
+function tip(){
+  const T=$('tip'),o=mouse?.o,on=cur!=null&&o&&drawn.includes(o)&&o.svg.querySelector('.cur')?.style.display!=='none';
+  const all=on&&o.p&&one()?drawn.flatMap(q=>q.live):on?o.live:[],W=document.documentElement.clientWidth;
+  const rows=all.map(s=>{const j=near(s,cur);return[s,j<0?NaN:s.y[j]]});
+  if(!rows.some(r=>!isNaN(r[1]))){T.hidden=true;return}
+  const t=o.svg.querySelector('.cur text'),n=Math.max(Math.min(rows.length,12),Math.ceil(rows.length/Math.max(1,Math.floor((W-24)/185))));
+  T.innerHTML=`<b>${o.p&&!one()?esc(o.p.name)+', ':''}${esc(t.textContent)}</b><div class="rows" style="grid-template-rows:repeat(${n},auto)">${rows.map(([s,v])=>`<div><svg viewBox="0 0 18 6"><path d="M0 3H18" stroke="${s.color}" stroke-width="3" stroke-dasharray="${s.dash||''}"/></svg><span>${esc(s.name)}</span><strong>${show(s.c,v)} <small>${isNaN(v)?'':esc(unitOf(s.c,UNIT1[s.c]||(/^Ign_/.test(s.c)?'°':'')))}</small></strong></div>`).join('')}</div>`;
+  t.textContent='';T.hidden=false;
+  const w=T.offsetWidth,h=T.offsetHeight,x=mouse.x+16+w<=W-4?mouse.x+16:mouse.x-16-w;
+  T.style.transform=`translate(${Math.round(Math.max(4,Math.min(x,W-w-4)))}px,${Math.round(Math.max(4,Math.min(mouse.y+(mouse.touch?-h-24:14),innerHeight-h-4)))}px)`;
+}
+addEventListener('scroll',()=>{$('tip').hidden=true},{passive:true});
 function cursor(x){
   cur=x;for(const o of drawn){
     const g=o.svg.querySelector('.cur'),[x0,x1]=domain(),on=x!=null&&x>=x0&&x<=x1;g.style.display=on?'':'none';
@@ -520,11 +548,12 @@ function cursor(x){
     o.f.querySelectorAll('output').forEach(e=>e.textContent='');
     if(on)o.live.forEach((s,k)=>{const j=near(s,x),v=j<0?NaN:s.y[j],ok=!isNaN(v);dots[k].style.display=ok?'':'none';if(ok){dots[k].setAttribute('cx',o.X(s.x[j]));dots[k].setAttribute('cy',o.Yc?o.Yc(s.c,v):o.Y(v))}
       const e=[...o.f.querySelectorAll('[data-k]')].find(b=>b.dataset.k===s.key)?.querySelector('output');if(e)e.textContent=show(s.c,v)})}
+  tip();
 }
-const G=$('graphs'),at=e=>{const v=e.target.closest?.('figure svg');return v&&drawn.find(o=>o.svg===v)},snap=x=>{const s=drawn[0]?.s[0];if(!s||!(one()||single()))return x;const j=near(s,x);return j<0?x:s.x[j]};
+const G=$('graphs'),at=e=>{const v=e.target.closest?.('figure svg');return v&&drawn.find(o=>o.svg===v)},snap=x=>{const s=drawn[0]?.s[0];if(!s||!(one()||single()))return x;const j=near(s,x),[a,b]=domain();return j<0||s.x[j]<a||s.x[j]>b?x:s.x[j]};
 let drag=null;
-G.addEventListener('pointerdown',e=>{const o=at(e);if(!o)return;const px=e.clientX-o.svg.getBoundingClientRect().left;if(e.pointerType==='touch')return cursor(snap(o.inv(px)));if(e.button)return;drag={o,px};o.svg.setPointerCapture(e.pointerId)});
-G.addEventListener('pointermove',e=>{const o=drag?.o||at(e);if(!o)return;const px=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left));cursor(snap(o.inv(px)));
+G.addEventListener('pointerdown',e=>{const o=at(e);if(!o)return;mouse={o,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'};const px=e.clientX-o.svg.getBoundingClientRect().left;if(e.pointerType==='touch')return cursor(snap(o.inv(px)));if(e.button)return;drag={o,px};o.svg.setPointerCapture(e.pointerId)});
+G.addEventListener('pointermove',e=>{const o=drag?.o||at(e);if(!o){if(e.pointerType!=='touch')cursor(null);return}mouse={o,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'};const px=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left));cursor(snap(o.inv(px)));
   if(drag){const b=o.svg.querySelector('.box'),a=Math.max(ML,drag.px);b.setAttribute('x',Math.min(a,px));b.setAttribute('width',Math.abs(px-a))}});
 G.addEventListener('pointerup',e=>{if(!drag)return;const {o,px}=drag;drag=null;const q=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left)),a=Math.max(ML,px);if(Math.abs(q-a)>8){zoom=[o.inv(Math.min(a,q)),o.inv(Math.max(a,q))];redraw()}else o.svg.querySelector('.box').setAttribute('width',0)});
 G.addEventListener('pointercancel',()=>drag=null);
@@ -533,7 +562,7 @@ G.addEventListener('dblclick',e=>{if(at(e)&&zoom){zoom=null;redraw()}});
 G.addEventListener('keydown',e=>{const o=at(e);if(!o)return;const s=o.s[0],[x0,x1]=domain();
   if(e.key==='Escape'){zoom=null;redraw();return}
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();
-  let j=cur==null?s.x.findIndex(x=>x>=x0):near(s,cur)+(e.key==='ArrowRight'?1:-1);if(j>=0&&j<s.x.length&&s.x[j]>=x0&&s.x[j]<=x1)cursor(s.x[j])});
+  let j=cur==null?s.x.findIndex(x=>x>=x0):near(s,cur)+(e.key==='ArrowRight'?1:-1);if(j>=0&&j<s.x.length&&s.x[j]>=x0&&s.x[j]<=x1){const r=o.svg.getBoundingClientRect();mouse={o,x:r.left+o.X(s.x[j]),y:Math.max(r.top,0)+30};cursor(s.x[j])}});
 G.addEventListener('click',e=>{const k=e.target.closest('button.key')?.dataset.k;if(!k)return;ui.hide=ui.hide.includes(k)?ui.hide.filter(x=>x!==k):[...ui.hide,k];save();const b=e.target.closest('button.key');b.setAttribute('aria-pressed',!ui.hide.includes(k));draw(drawn.find(o=>o.f.contains(b)));cursor(null)});
 function redraw(){$('reset').hidden=!zoom;drawn.forEach(o=>(o.draw||draw)(o));cursor(null)}
 

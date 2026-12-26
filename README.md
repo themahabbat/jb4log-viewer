@@ -7,12 +7,14 @@ Open `index.html` in a browser and drop in a log.
 ## Features
 
 - Splits a log into runs and finds the pull in each one
-- Run table: peak boost, typical AFR, largest timing correction, intake temperature, speed range and an adjustable speed split (such as 60–80 mph)
+- Run table: peak boost, typical AFR, timing corrections (or typical timing), intake temperature, speed range and an adjustable speed split (such as 60–80 mph)
 - Graphs with a shared cursor and drag-to-zoom: boost against target, RPM, pedal, throttle, wastegate duty, AFR, timing, fuel pressure and more
 - Overlay up to 6 runs, by time or by RPM
 - One-graph view with every channel laid over the others, for the runs you tick or the whole log, with each line switched on or off
 - Flags boost over target or over the BoostSafety setting, gaps in the data, and channels that stopped updating
 - Switch between psi and bar, and between °F and °C
+- Works with logs from the JB4 Pro and from earlier JB4s (tested on N54 and S58 logs from 2015 to 2025)
+- A box beside the mouse shows every visible value at that moment
 - Raw values table and the JB4 settings stored in the log
 - Works on phones, with light and dark themes
 
