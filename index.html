@@ -4,121 +4,131 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JB4 log viewer</title>
-<meta name="claude:search" content="A viewer for JB4 tuner datalogs in CSV form. It splits a log into runs, lists each run's boost, speed, air-fuel ratio and timing figures, and draws stacked line graphs with a shared cursor, zoom and run-against-run comparison. Dark gauge-style timeline on top, plain white graphs below. Also known as a datalog viewer or car data log plotter.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--dim:light-dark(#5f5f5f,#a3a3a3);
---grid:light-dark(#e7e7e7,#303030);--axis:light-dark(#c2c2c2,#4a4a4a);--wash:light-dark(#f3f3f2,#242424);--pick:light-dark(#fdecea,#3a2220);
---dial:light-dark(#1b1c1e,#0c0d0e);--dial2:light-dark(#303236,#26282b);--red:#ff5244;--act:light-dark(#c62a1d,#ff6a5d);
---s0:light-dark(#257de0,#338ced);--s1:light-dark(#f47230,#e76624);--s2:light-dark(#00b894,#00a888);--s3:light-dark(#f2a600,#d28e05);--s4:light-dark(#ee7fac,#e24d8b);--s5:light-dark(#008a17,#0aac23)}
+--bg:light-dark(#fff,#1a1a1a);--chrome:light-dark(#ececec,#2a2a2a);--field:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#dcdcdc);--dim:light-dark(#555,#a2a2a2);
+--line:light-dark(#b4b4b4,#484848);--grid:light-dark(#e3e3e3,#2f2f2f);--pick:light-dark(#cfe3f7,#1f3d5a);--act:light-dark(#0a5ea8,#6db3f2);--warn:light-dark(#a33b00,#ffb169);
+--s0:light-dark(#c8102e,#ef4458);--s1:light-dark(#0066cc,#4a90e2);--s2:light-dark(#0a9a4a,#26a457);--s3:light-dark(#7a3db8,#9d74dc);--s4:light-dark(#7a5c00,#94780f);--s5:light-dark(#d6249f,#dd55b0);--s6:light-dark(#d98200,#cf8716);--s7:light-dark(#008fa8,#1898ae);--ctl:26px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
-h1,h2{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
-h1{font-size:clamp(30px,4vw,40px);font-weight:700}h2{font-size:26px;font-weight:700}
-p{margin:0}
-.in{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,40px)}
-button,select,input,.btn{font:inherit;font-size:16px;color:inherit}
-button,.btn,select{min-height:44px;border:1px solid var(--axis);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer}
-button:hover,.btn:hover,select:hover{background:var(--wash)}
-:focus-visible{outline:3px solid var(--act);outline-offset:2px}
-input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-input[type=file]:focus-visible+.btn{outline:3px solid var(--red);outline-offset:2px}
+@media(pointer:coarse){:root{--ctl:40px}}
+*{box-sizing:border-box;min-width:0}html{overflow-y:scroll}
+body{margin:0;background:var(--chrome);color:var(--ink);font:13px/1.4 "Segoe UI",Tahoma,Verdana,Arial,sans-serif;overflow-x:clip}
+h1,h2,p,ul,dl{margin:0;padding:0}
+button,select,input,.btn{font:inherit;color:inherit}
+button,select,.btn{height:var(--ctl);border:1px solid var(--line);background:var(--field);border-radius:2px;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap}
+select{display:inline-block;padding:0 4px}
+button:hover,.btn:hover,select:hover{border-color:var(--act)}
+button[aria-pressed=true]{background:var(--pick);border-color:var(--act);position:relative}
+:focus-visible{outline:2px solid var(--act);outline-offset:1px}
+input[type=checkbox]{accent-color:var(--act);margin:0;width:14px;height:14px;flex:none}
+input[type=number]{width:52px;height:22px;border:1px solid var(--line);background:var(--field);border-radius:2px;padding:0 4px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input[type=file]:focus-visible+.btn{outline:2px solid var(--act)}
+[hidden]{display:none!important}
 
-header{background:var(--dial);color:#f4f4f2;padding-block:22px 14px}
-.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
-.top p{color:#b9bbbd;overflow-wrap:anywhere;margin-top:4px}
-.top .btn{display:inline-flex;align-items:center;background:#f4f4f2;color:#1b1c1e;border:0;font-weight:600}
-.top .btn:hover{background:#fff}.top .acts{display:flex;gap:10px;flex-wrap:wrap}
-.top button{background:none;border-color:#6d7074}.top button:hover{background:var(--dial2)}
-#over{display:block;width:100%;height:178px;margin-top:14px}
-#over text{fill:#b9bbbd;font-size:13px}#over .hit{cursor:pointer;fill:transparent}#over g:hover .bed{fill:#3a3d42}
-#err{background:#8f1d13;color:#fff;border-radius:6px;padding:10px 14px;margin-top:12px}#err:empty{display:none}
+#bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+#bar h1{font-size:14px;font-weight:600}#bar #sum{color:var(--dim);flex:1 1 240px;overflow-wrap:anywhere}
+#bar .opts{display:flex;flex-wrap:wrap;gap:6px 12px}#bar .opts label{display:flex;align-items:center;gap:5px}
+#err{background:#a3180d;color:#fff;padding:6px 10px}#err:empty{display:none}
+#start{display:none;margin:8px;border:1px dashed var(--line);background:var(--bg);padding:60px 20px;text-align:center}
+#start p{margin-bottom:12px}.empty #start{display:block}.empty main,.empty .opts{display:none}
 
-.empty main,.empty #over,.empty footer{display:none}.empty header{min-height:100vh;padding-block-start:clamp(40px,18vh,180px)}.empty .top{flex-direction:column;align-items:start}
-
-section{padding-block:28px 8px}
-.bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between;margin-bottom:12px}
-.bar label{color:var(--dim)}.bar input[type=number]{width:72px;min-height:44px;border:1px solid var(--axis);border-radius:6px;background:var(--bg);padding:0 8px;margin-inline:4px;color:var(--ink)}
+main{padding:6px 8px 10px;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.panel{border:1px solid var(--line);background:var(--bg)}
+.cap{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;background:var(--chrome);border-bottom:1px solid var(--line);padding:3px 8px;min-height:28px}
+.cap h2{font-size:13px;font-weight:600}
+#over{display:block;width:100%;height:92px}
+svg text{fill:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+#over .hit{cursor:pointer;fill:transparent}#over g:hover .bed{stroke:var(--act)}
+#sumrow{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1180px){#sumrow{grid-template-columns:minmax(0,max-content) minmax(260px,1fr)}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th{font-weight:500;font-size:14px;line-height:1.25;color:var(--dim);text-align:right;vertical-align:bottom;padding:6px 10px}
-td{text-align:right;padding:0 10px;height:46px;border-top:1px solid var(--grid);white-space:nowrap}
+th{font-weight:600;text-align:right;padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:0 8px;height:24px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th+th,td+td{border-left:1px solid var(--grid)}
 th.l,td.l{text-align:left}
-#runs tbody tr{cursor:pointer}#runs tbody tr:hover{background:var(--wash)}#runs tr.on{background:var(--pick)}
-#runs td small{display:block;color:var(--dim);font-size:13px;line-height:1.2}
-#runs .name{display:flex;align-items:center;gap:6px;height:46px}
-#runs .name label{display:grid;place-items:center;width:40px;height:44px;cursor:pointer;margin-left:-8px}
-#runs input{width:20px;height:20px;accent-color:var(--act)}
-#runs .name button{border:0;background:none;padding:0 4px;font-weight:600}
-i.k{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
+#runs tbody tr{cursor:pointer}#runs tbody tr:hover{background:var(--chrome)}#runs tbody tr.on{background:var(--pick)}
+#runs small{font-size:12px;color:var(--dim);margin-left:5px}
+#runs .name{display:flex;align-items:center;gap:6px}
+#runs .name label{display:grid;place-items:center;width:20px;height:24px;cursor:pointer}
+#runs .name button{border:0;background:none;padding:0;height:24px}
+i.k{display:inline-block;width:14px;height:3px;flex:none}
 .none{color:var(--dim)}
+#notes{list-style:none;padding:4px 8px}#notes li{padding:2px 0 2px 62px;text-indent:-62px}#notes b{display:inline-block;width:62px;text-indent:0;font-weight:600}#notes b.w{color:var(--warn)}
+#notes:empty::after{content:"Nothing to report for this selection.";color:var(--dim)}
 
-.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 4px}
-.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
-[aria-pressed=true]{background:var(--ink)!important;color:var(--bg);border-color:var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}.chips button{padding:0 12px;border-radius:22px}
-.notes{display:grid;gap:6px;margin-top:10px;padding:0;list-style:none;max-width:78ch}
-.notes li{display:grid;grid-template-columns:20px 1fr;gap:8px}.notes svg{width:18px;height:18px;margin-top:3px}
-figure{margin:18px 0 0}
-figcaption{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center;min-height:32px}
-figcaption b{font-weight:600}figcaption>span{color:var(--dim)}
-.key{border:0!important;background:none!important;color:var(--ink)!important;min-height:32px;padding:0 2px;display:inline-flex;align-items:center;gap:7px;font-size:15px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{margin-left:0}
+.tools{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+#work{display:grid;grid-template-columns:236px minmax(0,1fr)}
+#side{border-right:1px solid var(--line);padding:4px 0}
+#graphs{padding:2px 6px 6px}
+.item{display:grid;grid-template-columns:14px 1fr;gap:7px;align-items:center;padding:0 8px;min-height:23px;cursor:pointer}
+.item.ch{grid-template-columns:14px 22px 1fr auto}
+.item:hover{background:var(--chrome)}.item svg{width:22px;height:6px;display:block}.item small{color:var(--dim);font-size:12px}
+.item output{font-weight:600;font-variant-numeric:tabular-nums}.item:has(input:not(:checked)){color:var(--dim)}.item:has(input:not(:checked)) svg{opacity:.35}
+.sets{display:flex;gap:4px;padding:2px 8px 6px}.sets button{height:calc(var(--ctl) - 4px);padding:0 7px}
+#more{margin:6px 8px;width:calc(100% - 16px)}
+@media(pointer:coarse){.item{min-height:36px}.item input,#runs input{width:18px;height:18px}td,#runs .name label,#runs .name button{height:36px}input[type=number]{height:34px;font-size:16px}}
+figure{margin:0}
+figcaption,.scale{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;min-height:22px;padding-top:4px}
+figcaption b,.scale b{font-weight:600}figcaption>span,.scale{color:var(--dim)}.scale b{color:var(--ink)}
+.key{border:0!important;background:none!important;color:var(--ink)!important;height:20px;padding:0;gap:5px}
 .key[aria-pressed=false]{opacity:.45;text-decoration:line-through}
-.key output{font-weight:600;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:left}
-figure svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
-figure svg text{fill:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
-figure svg text.strong{fill:var(--ink);font-weight:600}
-.gone{color:var(--dim);background:var(--wash);border-radius:6px;padding:14px 16px}
-.hint{color:var(--dim);font-size:15px;margin-top:14px}
+.key output{font-weight:600;font-variant-numeric:tabular-nums;min-width:3em;text-align:left}
+#graphs svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#graphs #nav{height:44px;margin-top:4px;touch-action:none;cursor:grab}
+svg text.strong{fill:var(--ink);font-weight:600}
+.gone{color:var(--dim);padding:6px 0 8px 44px}
+#hint{color:var(--dim);padding:3px 8px;border-top:1px solid var(--line);background:var(--chrome)}
 
-details{border-top:1px solid var(--axis);padding:4px 0}
-summary{cursor:pointer;font-weight:600;font-size:18px;min-height:48px;display:flex;align-items:center;gap:8px}
-summary::before{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-inline:2px 6px}
-details[open]>summary::before{transform:rotate(45deg)}
-#rows{max-height:460px;overflow:auto;border:1px solid var(--grid);margin-block:10px 20px}
-#rows th{position:sticky;top:0;background:var(--wash);white-space:nowrap;padding:8px 10px}#rows td{height:30px;font-size:14px}#rows td.old{color:var(--dim);text-decoration:line-through}
-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 28px;margin:6px 0 20px}
-dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--grid);padding:7px 0}dl .w{grid-column:1/-1}
+details{border:1px solid var(--line);background:var(--bg)}
+summary{cursor:pointer;font-weight:600;padding:5px 8px;background:var(--chrome)}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details>.tools{padding:6px 8px}details ul{padding:4px 8px 8px 26px;max-width:100ch}
+#rows{max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+#rows th{position:sticky;top:0;background:var(--chrome)}#rows td{height:20px;font-size:12px}#rows td.old{color:var(--dim);text-decoration:line-through}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:0 24px;padding:4px 8px 8px}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--grid);padding:2px 0}dl .w{grid-column:1/-1}
 dt{color:var(--dim)}dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-footer{padding-block:18px 40px}
-body.drop::after{content:"Drop the log to open it";position:fixed;inset:12px;display:grid;place-items:center;background:#1b1c1eee;color:#fff;font-size:28px;font-weight:600;border-radius:10px;border:3px dashed var(--red)}
-@media(max-width:600px){section{padding-block-start:22px}table{font-size:15px}td,th{padding-inline:8px}#over{height:150px}.seg button,.chips button{padding-inline:11px}}
+footer{padding:0 8px 12px;color:var(--dim)}footer>p{padding:2px 0 6px}footer details{color:var(--ink)}#legal h3{font-size:13px;margin:0;padding:8px 8px 0}#legal .tools{padding:0 8px 8px}a{color:var(--act)}
+body.drop{outline:3px solid var(--act);outline-offset:-3px}
+@media(max-width:760px){#work{grid-template-columns:minmax(0,1fr)}#side{order:2;border-right:0;border-top:1px solid var(--line)}#side .list{display:grid;grid-template-columns:1fr 1fr}.item.ch{grid-template-columns:18px 16px 1fr auto;gap:5px;padding:0 6px}.item svg{width:16px}}
 </style>
 </head>
 <body>
-<header><div class="in">
-  <div class="top">
-    <div><h1>JB4 log viewer</h1><p id="sum">Reading the log…</p></div>
-    <div class="acts"><button id="back" hidden>Back to first log</button><span><input type="file" id="file" accept=".csv,.CSV,.txt,text/csv"><label class="btn" for="file" id="openl">Open another log</label></span></div>
+<div id="bar">
+  <h1>JB4 log viewer</h1>
+  <span><input type="file" id="file" accept=".csv,.CSV,.txt,text/csv"><label class="btn" for="file">Open log…</label></span>
+  <button id="back" hidden>Back to first log</button>
+  <span id="sum">Reading the log…</span>
+  <span class="opts">
+    <label>Pressure <select id="press"><option value="psi">psi</option><option value="bar">bar</option></select></label>
+    <label>Temperature <select id="temp"><option value="F">°F</option><option value="C">°C</option></select></label>
+  </span>
+</div>
+<p id="err" role="alert"></p>
+<div id="start"><p>Drop a JB4 log (.csv) here, or open one from your computer.</p><label class="btn" for="file">Open log…</label></div>
+
+<main>
+  <div class="panel"><svg id="over" role="img" aria-label="Boost over the whole log, split into runs. Pick a run here or in the table below."></svg></div>
+  <div id="sumrow">
+    <section class="panel" aria-labelledby="h-runs">
+      <div class="cap"><h2 id="h-runs">Runs</h2><span><label for="from">Speed split</label> <input type="number" id="from" min="0" max="250" step="5" inputmode="numeric"> <label for="to">to</label> <input type="number" id="to" min="5" max="250" step="5" inputmode="numeric"> mph</span></div>
+      <div class="scroll"><table id="runs"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="panel" aria-labelledby="h-notes"><div class="cap"><h2 id="h-notes">Log check</h2></div><ul id="notes"></ul></section>
   </div>
-  <p id="err" role="alert"></p>
-  <svg id="over" role="img" aria-label="Boost over the whole log, split into runs. Pick a run here or in the table below."></svg>
-</div></header>
-
-<main class="in">
-<section aria-labelledby="h-runs">
-  <div class="bar"><h2 id="h-runs">Runs</h2>
-    <div><label for="from">Speed split from</label> <input type="number" id="from" min="0" max="250" step="5" inputmode="numeric"><label for="to">to</label> <input type="number" id="to" min="5" max="250" step="5" inputmode="numeric"><label for="to">mph</label></div></div>
-  <div class="scroll"><table id="runs"><thead></thead><tbody></tbody></table></div>
-</section>
-
-<section aria-labelledby="h-graph">
-  <h2 id="h-graph">Graphs</h2>
-  <ul class="notes" id="notes"></ul>
-  <div class="tools">
-    <div class="seg" role="group" aria-label="What to show" id="mode"><button data-v="pull">Pull only</button><button data-v="full">Whole recording</button></div>
-    <div class="seg" role="group" aria-label="Horizontal axis" id="axis"><button data-v="time">By time</button><button data-v="rpm">By RPM</button></div>
-    <button id="reset" hidden>Reset zoom</button>
-  </div>
-  <div class="chips" id="chips" role="group" aria-label="Graphs shown"></div>
-  <div id="graphs"></div>
-  <p class="hint">Move over a graph to read every channel at that moment. Drag across to zoom in, double-click to zoom back out. Select a name above a graph to hide its line.</p>
-</section>
-
-<section aria-label="More from this log">
+  <section class="panel" aria-labelledby="h-graph">
+    <div class="cap"><h2 id="h-graph">Graphs</h2>
+      <div class="tools">
+        <button id="reset" hidden>Reset zoom</button>
+        <div class="seg" role="group" aria-label="Graph layout" id="view"><button data-v="stack">Separate graphs</button><button data-v="one">One graph</button></div>
+        <div class="seg" role="group" aria-label="What to show" id="mode"><button data-v="log">Whole log</button><button data-v="pull">Pull only</button><button data-v="full">Whole recording</button></div>
+        <div class="seg" role="group" aria-label="Horizontal axis" id="axis"><button data-v="time">Time</button><button data-v="rpm">RPM</button></div>
+      </div></div>
+    <div id="work"><div id="side"></div><div id="graphs"></div></div>
+    <p id="hint"></p>
+  </section>
   <details id="d-rows"><summary>Raw values</summary><div class="tools"><span id="rowsof"></span><button id="copy">Copy as CSV</button></div><div id="rows" tabindex="0"></div></details>
   <details id="d-set"><summary>JB4 settings stored in this log</summary><dl id="meta"></dl></details>
   <details><summary>How this log is read</summary>
@@ -126,13 +136,34 @@ body.drop::after{content:"Drop the log to open it";position:fixed;inset:12px;dis
     <ul>
       <li>A block of all-zero rows, a repeated header, or a long time gap starts a new run.</li>
       <li>A pull is the stretch where the pedal is at 50% or more for at least 1.2 seconds. Time 0 on the graphs is the moment the pedal goes down.</li>
-      <li>AFR and timing correction figures only count samples at 10 psi or more with the pedal down.</li>
+      <li>AFR and timing correction figures only count samples at 10 psi (0.7 bar) or more with the pedal down.</li>
+      <li>The log is taken to be in psi, °F and mph. Switching to bar or °C converts the timeline, table, notes and graphs. Raw values and stored settings stay as the JB4 wrote them.</li>
       <li>If throttle, AFR, timing, load and fuel pressure all stand still while the engine revs through a pull, those channels are treated as not updating and left out.</li>
       <li>The split time is good to about one sample either way.</li>
     </ul></details>
-</section>
 </main>
-<footer></footer>
+<footer>
+  <p>For viewing logs only, not tuning advice. Not affiliated with Burger Motorsports. Logs stay in your browser.</p>
+  <details id="legal"><summary>Disclaimer and privacy</summary>
+    <h3>Disclaimer</h3>
+    <ul>
+      <li>This tool only displays logs. It does not give tuning, mechanical or safety advice.</li>
+      <li>Runs, figures, units and warnings are worked out automatically and can be wrong or incomplete. No warning does not mean the car is fine. Check the original log, and ask a qualified tuner before changing anything.</li>
+      <li>Only record pulls where it is legal and safe to do so.</li>
+      <li>The tool is free and provided as is, with no warranty, under the <a href="https://github.com/themahabbat/jb4log-viewer/blob/main/LICENSE">MIT License</a>. You use it at your own risk.</li>
+      <li>This is an independent project. It is not affiliated with or endorsed by Burger Motorsports. JB4 and other product names belong to their owners.</li>
+    </ul>
+    <h3>Privacy</h3>
+    <ul>
+      <li>Logs are opened and read inside your browser. They are not uploaded, and the author cannot see them.</li>
+      <li>There are no accounts, ads, analytics or tracking cookies.</li>
+      <li>The last log you opened and your display settings are saved in this browser so they are there next time. A JB4 log can include your VIN, so clear it if you share this device.</li>
+      <li>The public site is hosted on GitHub Pages. GitHub logs visitors' IP addresses for security, as described in the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</li>
+      <li>Questions: open an issue on <a href="https://github.com/themahabbat/jb4log-viewer/issues">GitHub</a>. Last updated 27 December 2026.</li>
+    </ul>
+    <div class="tools"><button id="wipe">Clear saved log and settings</button><span id="wiped" role="status"></span></div>
+  </details>
+</footer>
 
 <!-- Optional: a log to show at start, as window.JB4_LOG = {name, text}. Without this file the page asks for one. -->
 <script src="log-data.js"></script>
@@ -228,27 +259,41 @@ function stats(r){
   return s;
 }
 
+/* ---------- units ---------- */
+// The log holds psi (high-side fuel in hundreds of psi) and °F. Values are converted only when shown.
+const BAR=.0689476, KIND={Boost:'p','ECU Boost':'p',Boost2:'p',Target:'p','ECU Target':'p','FuelP Low':'p','FuelP High':'hp',IAT:'t','Oil Temp':'t','Water Temp':'t','Trans Temp':'t'};
+const bar=()=>ui.press==='bar', cel=()=>ui.temp==='C', pu=()=>bar()?'bar':'psi', tu=()=>cel()?'°C':'°F';
+const size=c=>({p:bar()?BAR:1,hp:bar()?BAR*100:1,t:cel()?5/9:1})[KIND[c]]||1; // how big one logged unit is once shown
+const conv=(c,v)=>KIND[c]==='t'&&cel()?(v-32)*5/9:v*size(c);
+const unitOf=(c,other)=>({p:pu(),hp:bar()?'bar':'× 100 psi',t:tu()})[KIND[c]]||other;
+const show=(c,v)=>{const k=KIND[c];return isNaN(v)?'–':k==='p'?v.toFixed(bar()?2:1):k?v.toFixed(0):v%1||/^(AFR|Timing|Ign)/.test(c)?v.toFixed(1):v.toLocaleString('en-US')};
+const psi=v=>show('Boost',conv('Boost',v));
+
 /* ---------- graph definitions ---------- */
 const PANELS=[
- {id:'boost',name:'Boost',unit:'psi',ch:['Boost','Target'],h:260,zero:1,safe:1},
- {id:'rpm',name:'Engine speed',unit:'rpm',ch:['RPM'],h:150},
- {id:'pedal',name:'Pedal, throttle and wastegate',unit:'%',ch:['Pedal','Throttle','WGDC'],h:150,zero:1},
- {id:'afr',name:'Air-fuel ratio',unit:'AFR',ch:['AFR'],h:150},
- {id:'timing',name:'Ignition timing',unit:'degrees of advance',ch:['Timing'],h:150},
- {id:'cor',name:'Timing corrections',unit:'degrees, by cylinder channel',ch:'ign',h:170,zero:1},
- {id:'hpfp',name:'High-pressure fuel',unit:'× 100 psi',ch:['FuelP High'],h:140},
- {id:'lpfp',name:'Low-pressure fuel',unit:'psi',ch:['FuelP Low'],h:140},
- {id:'speed',name:'Road speed',unit:'mph',ch:['Speed','GPS Speed'],h:150},
- {id:'iat',name:'Intake air temperature',unit:'°F',ch:['IAT'],h:140},
- {id:'gear',name:'Gear',unit:'',ch:['GEAR'],h:120,step:1},
- {id:'trims',name:'Fuel trims',unit:'25 = neutral',ch:['Fuel Trims','Fuel Trims2'],h:140},
- {id:'temps',name:'Oil, water and gearbox',unit:'°F',ch:['Oil Temp','Water Temp','Trans Temp'],h:150},
- {id:'load',name:'Load',unit:'',ch:['Load'],h:140}];
+ {id:'boost',name:'Boost',unit:'psi',ch:['Boost','Target'],h:220,zero:1,safe:1},
+ {id:'rpm',name:'Engine speed',unit:'rpm',ch:['RPM'],h:116},
+ {id:'pedal',name:'Pedal, throttle and wastegate',unit:'%',ch:['Pedal','Throttle','WGDC'],h:116,zero:1},
+ {id:'afr',name:'Air-fuel ratio',unit:'AFR',ch:['AFR'],h:116},
+ {id:'timing',name:'Ignition timing',unit:'degrees of advance',ch:['Timing'],h:116},
+ {id:'cor',name:'Timing corrections',unit:'degrees, by cylinder channel',ch:'ign',h:128,zero:1},
+ {id:'hpfp',name:'High-pressure fuel',unit:'× 100 psi',ch:['FuelP High'],h:104},
+ {id:'lpfp',name:'Low-pressure fuel',unit:'psi',ch:['FuelP Low'],h:104},
+ {id:'speed',name:'Road speed',unit:'mph',ch:['Speed','GPS Speed'],h:116},
+ {id:'iat',name:'Intake air temperature',unit:'°F',ch:['IAT'],h:104},
+ {id:'gear',name:'Gear',unit:'',ch:['GEAR'],h:96,step:1},
+ {id:'trims',name:'Fuel trims',unit:'25 = neutral',ch:['Fuel Trims','Fuel Trims2'],h:104},
+ {id:'temps',name:'Oil, water and gearbox',unit:'°F',ch:['Oil Temp','Water Temp','Trans Temp'],h:116},
+ {id:'load',name:'Load',unit:'',ch:['Load'],h:104}];
 const START=['boost','rpm','pedal','afr','timing','cor','hpfp'];
+const MAIN=['Boost','Target','RPM','Pedal','Throttle','WGDC','AFR','Timing'];
 const LABEL={Boost:'Boost',Target:'Target',RPM:'RPM',WGDC:'Wastegate duty'};
 const chans=p=>(p.ch==='ign'?igns():p.ch).filter(c=>L.names.includes(c));
 
-let L,ui=Object.assign({mode:'pull',axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
+let L,ui=Object.assign({press:'psi',temp:'F',view:'stack',mode:'pull',mode1:'log',one:MAIN,axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
+let last=0,hot=null;
+const single=()=>ui.view==='one', scope=()=>single()?ui.mode1:ui.mode, whole=()=>single()&&ui.mode1==='log', ax=()=>whole()?'time':ui.axis;
+const mainRun=()=>run(sel.includes(last)?last:sel[0]);
 const save=()=>store.set('ui',{...ui,from:undefined,to:undefined});
 const one=()=>sel.length===1, run=id=>L.runs[id-1];
 const n1=(v,d=1)=>isNaN(v)||!isFinite(v)?'–':v.toFixed(d), n0=v=>n1(v,0);
@@ -267,7 +312,7 @@ function toggle(id,solo){
   if(solo){sel=[];slot={}}
   if(sel.includes(id)&&!solo){if(sel.length>1){sel=sel.filter(x=>x!==id);delete slot[id]}}
   else{ if(sel.length>=6)return $('err').textContent='Six runs is the most that stay readable on one graph. Untick one first.';
-    const used=Object.values(slot);let s=(id-1)%6;for(let k=0;used.includes(s)&&k<6;k++)s=k;slot[id]=s;sel=[...sel,id].sort((a,b)=>a-b)}
+    const used=Object.values(slot);let s=(id-1)%6;for(let k=0;used.includes(s)&&k<6;k++)s=k;slot[id]=s;last=id;sel=[...sel,id].sort((a,b)=>a-b)}
   $('err').textContent='';
 }
 const hue=id=>`var(--s${slot[id]})`;
@@ -275,123 +320,199 @@ const hue=id=>`var(--s${slot[id]})`;
 /* ---------- page parts ---------- */
 function all(){L.runs.forEach(r=>S[r.id]=stats(r));head();overview();table();graphs();settings();if($('d-rows').open)rows()}
 function head(){
-  document.body.classList.remove('empty');$('openl').textContent='Open another log';
+  document.body.classList.remove('empty');
   const p=L.runs.filter(r=>r.p).length,sec=L.recs.reduce((s,[a,b])=>s+L.t[b]-L.t[a],0);
   $('sum').textContent=`${L.name}: ${L.runs.length} run${L.runs.length>1?'s':''}, ${p} with a pull, ${Math.round(sec)} seconds at about ${Math.round(1/L.dt)} samples a second`;
   $('back').hidden=!window.JB4_LOG||L.name===window.JB4_LOG.name;
   $('unitsays').textContent=`Now reading it as ${L.scale} second.`;$('unit').value=ui.unit;
 }
 function overview(){
-  const svg=$('over'),W=svg.clientWidth,H=svg.clientHeight,B=L.cols.Boost||L.cols.RPM,un=L.cols.Boost?'psi':'rpm';
-  const gap=W<600?5:9,x0=34,len=L.runs.map(r=>Math.max(L.t[r.b]-L.t[r.a],.5)),tot=len.reduce((a,b)=>a+b),k=(W-x0-gap*(len.length-1))/tot;
-  const top=Math.max(5,Math.ceil(Math.max(...B.filter(v=>!isNaN(v)))/10)*10),y=v=>H-26-(H-54)*Math.max(0,v)/top;
+  const svg=$('over'),W=svg.clientWidth,H=svg.clientHeight,bc=L.cols.Boost?'Boost':'RPM',B=L.cols[bc].map(v=>conv(bc,v)),un=unitOf(bc,'rpm'),step=un==='bar'?1:10;
+  const gap=W<600?3:5,x0=46,len=L.runs.map(r=>Math.max(L.t[r.b]-L.t[r.a],.5)),tot=len.reduce((a,b)=>a+b),k=(W-x0-gap*(len.length-1))/tot;
+  const top=Math.max(step,Math.ceil(Math.max(...B.filter(v=>!isNaN(v)))/step)*step),y=v=>H-20-(H-34)*Math.max(0,v)/top;
   let x=x0,h='';
-  L.runs.forEach((r,i)=>{const w=len[i]*k,on=sel.includes(r.id),c=on?(one()?'var(--red)':hue(r.id)):'#8f9397';let d='';
+  L.runs.forEach((r,i)=>{const w=len[i]*k,on=sel.includes(r.id),c=on?(one()?'var(--s0)':hue(r.id)):'var(--dim)';let d='';
     for(let j=r.a;j<=r.b;j++)if(!isNaN(B[j]))d+=(d?'L':'M')+(x+(L.t[j]-L.t[r.a])*k).toFixed(1)+' '+y(B[j]).toFixed(1);
-    h+=`<g><title>Run ${r.id}</title><rect class="bed" x="${x}" y="0" width="${w}" height="${H-26}" rx="4" fill="${on?'#3f4247':'#26282b'}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>
-    <text x="${x+w/2}" y="${H-7}" text-anchor="middle" style="${on?'fill:#fff;font-weight:600':''}">${w>52?'Run '+r.id:r.id}</text><rect class="hit" data-id="${r.id}" x="${x-gap/2}" y="0" width="${w+gap}" height="${H}"/></g>`;x+=w+gap});
-  for(const v of[0,top/2,top])h+=`<text x="${x0-7}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
-  svg.innerHTML=h+`<text x="${x0-7}" y="14" text-anchor="end">${un}</text>`;
+    h+=`<g><title>Run ${r.id}</title><rect class="bed" x="${x}" y="3" width="${w}" height="${H-22}" fill="${on?'var(--pick)':'var(--bg)'}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="${x+w/2}" y="${H-5}" text-anchor="middle" class="${on?'strong':''}">${w>52?'Run '+r.id:r.id}</text><rect class="hit" data-id="${r.id}" x="${x-gap/2}" y="0" width="${w+gap}" height="${H}"/></g>`;x+=w+gap});
+  for(const v of[0,top])h+=`<text x="${x0-7}" y="${y(v)+4}" text-anchor="end">${v||''}${v?' '+un:'0'}</text>`;
+  svg.innerHTML=h;
 }
 function table(){
   const b=L.runs.map(r=>S[r.id].split).filter(v=>v>0),fast=Math.min(...b);
-  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, psi</th><th>Typical AFR</th><th>Largest timing correction</th><th>Intake air, °F</th><th>${ui.from}–${ui.to} mph</th></tr>`;
+  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, ${pu()}</th><th>Typical AFR</th><th>Max timing corr.</th><th>Intake air, ${tu()}</th><th>${ui.from}–${ui.to} mph</th></tr>`;
   const ab=(p)=>isNaN(p[0]??NaN)?'–':`${n0(p[0])} to ${n0(p[1])}`;
   $('runs').tBodies[0].innerHTML=L.runs.map(r=>{const s=S[r.id],on=sel.includes(r.id),m=isNaN(s.map)?'':'Map '+s.map;
     return `<tr data-id="${r.id}" class="${on?'on':''}"><td class="l"><div class="name"><label><input type="checkbox" id="c${r.id}" aria-label="Compare run ${r.id}" ${on?'checked':''}></label>${on&&!one()?`<i class="k" style="background:${hue(r.id)}"></i>`:''}<button>Run ${r.id}</button><span class="none">${m}</span></div></td>
     <td class="l">${r.p?`${n1(s.dur)} s${s.ped>=95?', full pedal':`, ${n0(s.ped)}% pedal`}`:'<span class="none">No pull</span>'}</td><td>${ab(s.spd)}</td><td>${ab(s.rpm)}</td>
-    <td>${n1(s.boost)}${s.after>s.boost+.5?`<small>${n1(s.after)} after lifting</small>`:''}</td><td>${n1(s.afr??NaN)}</td><td>${isNaN(s.cor??NaN)?'–':`${n1(s.cor)}°<small>${esc(s.corC)}</small>`}</td><td>${ab(s.iat)}</td><td>${s.split?`<span style="${s.split===fast&&b.length>1?'font-weight:700':''}">${n1(s.split)} s</span>`:'–'}</td></tr>`}).join('');
+    <td>${psi(s.boost)}${s.after>s.boost+.5?`<small>(${psi(s.after)} after lift)</small>`:''}</td><td>${n1(s.afr??NaN)}</td><td>${isNaN(s.cor??NaN)?'–':`${n1(s.cor)}°<small>${esc(s.corC)}</small>`}</td><td>${ab((s.iat||[]).map(v=>conv('IAT',v)))}</td><td>${s.split?`<span style="${s.split===fast&&b.length>1?'font-weight:700':''}">${n1(s.split)} s</span>`:'–'}</td></tr>`}).join('');
 }
-const WARN='<svg viewBox="0 0 18 18" aria-label="Warning"><path d="M9 1.5 17 16H1z" fill="#fbb315"/><path d="M9 6.5v4.2M9 12.6v1.4" stroke="#191919" stroke-width="1.8"/></svg>',INFO='<svg viewBox="0 0 18 18" aria-label="Note"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 8v5M9 4.8v1.6" stroke="currentColor" stroke-width="1.8"/></svg>';
 const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety')?.[1])||0;
 function notes(){
   const o=[],lim=safety();
-  for(const id of sel){const r=run(id),s=S[id];
-    const pk=Math.max(s.boost,isNaN(s.after)?-1:s.after);if(r.p&&lim&&pk>lim)o.push([1,`Run ${id} reached ${n1(pk)} psi${s.boost<=lim||s.after>s.boost?' just after lifting off':''}. The BoostSafety setting in this log is ${n0(lim)} psi.`]);
-    if(s.over>3){const i=s.overAt,w=val(r,'WGDC',i);o.push([1,`Run ${id} went ${n1(s.over)} psi over its boost target: ${n1(val(r,'Boost',i))} against ${n1(val(r,'Target',i))} at ${n1(L.t[i]-r.t0)} s${isNaN(w)?'':`, with wastegate duty at ${n0(w)}%`}.`])}
+  for(const id of whole()?L.runs.filter(r=>r.p).map(r=>r.id):single()?[mainRun().id]:sel){const r=run(id),s=S[id];
+    const pk=Math.max(s.boost,isNaN(s.after)?-1:s.after);if(r.p&&lim&&pk>lim)o.push([1,`Run ${id} reached ${psi(pk)} ${pu()}${s.boost<=lim||s.after>s.boost?' just after lifting off':''}. The BoostSafety setting in this log is ${bar()?`${psi(lim)} bar (${n0(lim)} psi)`:`${n0(lim)} psi`}.`]);
+    if(s.over>3){const i=s.overAt,w=val(r,'WGDC',i);o.push([1,`Run ${id} went ${psi(s.over)} ${pu()} over its boost target: ${psi(val(r,'Boost',i))} against ${psi(val(r,'Target',i))} at ${n1(L.t[i]-r.t0)} s${isNaN(w)?'':`, with wastegate duty at ${n0(w)}%`}.`])}
     if(r.stale.size)o.push([1,`Run ${id}: ${r.stale.size} channels held one value while the engine revved through the pull, including throttle, AFR, timing, load and fuel pressure. They were not updating, so they are left out here. RPM, boost, pedal and speed are live.`]);
     if(s.gap)o.push([0,`Run ${id} has a ${n1(s.gap)} second hole in the data during the pull.`]);
     if(!r.p)o.push([0,`Run ${id} has no pull. The whole recording is shown.`])}
-  if(ui.axis==='rpm'&&sel.some(id=>run(id).p))o.push([0,'By RPM shows the longest climb through the revs in each pull, without the shifts.']);
-  $('notes').innerHTML=o.map(([w,t])=>`<li>${w?WARN:INFO}<span>${esc(t)}</span></li>`).join('');
+  if(single()&&!whole()&&sel.length>1)o.push([0,`One graph shows one run at a time, here run ${mainRun().id}. Use Separate graphs to lay runs over each other.`]);
+  if(ax()==='rpm'&&sel.some(id=>run(id).p))o.push([0,'By RPM shows the longest climb through the revs in each pull, without the shifts.']);
+  $('notes').innerHTML=o.map(([w,t])=>`<li>${w?'<b class="w">Warning</b>':'<b>Note</b>'}${esc(t)}</li>`).join('');
 }
 
 /* ---------- graphs ---------- */
 function xs(r){ // sample indexes and x positions for the current axis
-  if(ui.axis==='rpm'){if(!r.p)return[[],[]];const [a,b]=S[r.id].sweep,i=[];for(let k=a;k<=b;k++)i.push(k);return[i,i.map(k=>L.cols.RPM[k])]}
+  if(ax()==='rpm'){if(!r.p)return[[],[]];const [a,b]=S[r.id].sweep,i=[];for(let k=a;k<=b;k++)i.push(k);return[i,i.map(k=>L.cols.RPM[k])]}
   const i=[];for(let k=r.a;k<=r.b;k++)i.push(k);return[i,i.map(k=>L.t[k]-r.t0)];
 }
 function domain(){
   if(zoom)return zoom;
-  const R=sel.map(run);
-  if(ui.axis==='rpm'){const v=R.flatMap(r=>xs(r)[1]);return v.length?[Math.floor(Math.min(...v)/250)*250,Math.ceil(Math.max(...v)/250)*250]:[0,1]}
-  if(ui.mode==='pull'&&R.some(r=>r.p))return[-.5,Math.max(...R.map(r=>r.p?S[r.id].dur:0))+1];
+  if(whole())return[0,L.t[L.n-1]-L.t[0]];
+  const R=single()?[mainRun()]:sel.map(run);
+  if(ax()==='rpm'){const v=R.flatMap(r=>xs(r)[1]);return v.length?[Math.floor(Math.min(...v)/250)*250,Math.ceil(Math.max(...v)/250)*250]:[0,1]}
+  if(scope()==='pull'&&R.some(r=>r.p))return[-.5,Math.max(...R.map(r=>r.p?S[r.id].dur:0))+1];
   return[Math.min(...R.map(r=>L.t[r.a]-r.t0)),Math.max(...R.map(r=>L.t[r.b]-r.t0))];
 }
 function ticks(a,b,n){const st=(b-a)/n,p=10**Math.floor(Math.log10(st)),s=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=st),o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-6;v+=s)o.push(+v.toFixed(6));return o}
-const panels=()=>[...PANELS.filter(p=>ui.show.includes(p.id)&&!(p.id==='rpm'&&ui.axis==='rpm')),...ui.extra.filter(c=>L.names.includes(c)).map(c=>({id:'x-'+c,name:c,unit:'as logged',ch:[c],h:140}))].filter(p=>chans(p).length);
+const panels=()=>[...PANELS.filter(p=>ui.show.includes(p.id)&&!(p.id==='rpm'&&ui.axis==='rpm')),...ui.extra.filter(c=>L.names.includes(c)).map(c=>({id:'x-'+c,name:c,unit:'as logged',ch:[c],h:104}))].filter(p=>chans(p).length);
 function series(p){
-  if(one()){const r=run(sel[0]),[i,x]=xs(r);return chans(p).map((c,k)=>({key:p.id+'|'+c,name:LABEL[c]||c,color:`var(--s${k%6})`,i,x,y:i.map(j=>val(r,c,j)),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}))}
-  return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,y:i.map(j=>p.ch==='ign'?Math.max(...c.map(k=>val(r,k,j))):val(r,c[0],j)),stale:r.stale.has(c[0])}});
+  if(one()){const r=run(sel[0]),[i,x]=xs(r);const used=[];return chans(p).map(c=>{let k=order().indexOf(c)%8;while(used.includes(k)&&used.length<8)k=(k+1)%8;used.push(k);return{key:p.id+'|'+c,name:LABEL[c]||c,color:`var(--s${k})`,i,x,c,y:i.map(j=>conv(c,val(r,c,j))),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}})}
+  return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,c:c[0],y:i.map(j=>p.ch==='ign'?Math.max(...c.map(k=>val(r,k,j))):conv(c[0],val(r,c[0],j))),stale:r.stale.has(c[0])}});
 }
+const HINT='Move over a graph to read values. Drag to zoom, double-click to reset. Click a name above a graph to hide its line.',HINT1='Tick channels to show them. Hover over a name to pick out its line and see its scale. Drag on the graph to zoom, double-click to reset. Drag the strip below it to move along.';
 function graphs(){
   notes();
-  const P=panels(),none=ui.axis==='rpm'&&!sel.some(id=>run(id).p);
-  $('h-graph').textContent=one()?`Run ${sel[0]} graphs`:`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} compared`;
-  for(const [g,v] of[['mode',ui.mode],['axis',ui.axis]])$(g).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  $('mode').style.display=ui.axis==='rpm'?'none':'';$('reset').hidden=!zoom;
+  const P=panels(),none=ax()==='rpm'&&!(single()?[mainRun().id]:sel).some(id=>run(id).p);
+  $('h-graph').textContent=whole()?'Whole log on one graph':single()?`Run ${mainRun().id} on one graph`:one()?`Run ${sel[0]} graphs`:`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} compared`;
+  for(const [g,v] of[['view',ui.view],['mode',scope()],['axis',ui.axis]])$(g).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('mode').style.display=ax()==='rpm'?'none':'';$('axis').style.display=whole()?'none':'';$('mode').firstChild.style.display=single()?'':'none';$('mode').classList.toggle('two',!single());
+  $('hint').textContent=single()?HINT1:HINT;$('reset').hidden=!zoom;
   const known=new Set(PANELS.flatMap(p=>chans(p))),rest=L.names.filter(c=>!known.has(c));
-  $('chips').innerHTML=PANELS.filter(p=>chans(p).length).map(p=>`<button data-p="${p.id}" aria-pressed="${ui.show.includes(p.id)}">${p.name}</button>`).join('')+ui.extra.filter(c=>rest.includes(c)).map(c=>`<button data-x="${esc(c)}" aria-pressed="true">${esc(c)}</button>`).join('')
-    +(rest.length?`<select id="more" aria-label="Add another channel"><option value="">More channels…</option>${rest.filter(c=>!ui.extra.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}</select>`:'');
+  const held=document.activeElement?.closest?.('#side')&&document.activeElement.dataset.id;
+  $('side').innerHTML=single()?'':'<div class="list">'+PANELS.filter(p=>chans(p).length).map(p=>`<label class="item"><input type="checkbox" data-id="${p.id}" data-p="${p.id}" ${ui.show.includes(p.id)?'checked':''}>${p.name}</label>`).join('')+ui.extra.filter(c=>rest.includes(c)).map(c=>`<label class="item"><input type="checkbox" data-id="x-${esc(c)}" data-x="${esc(c)}" checked>${esc(c)}</label>`).join('')+'</div>'
+    +(rest.length?`<select id="more" data-id="more" aria-label="Add another channel"><option value="">Add a channel…</option>${rest.filter(c=>!ui.extra.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}</select>`:'');
+  if(held)[...$('side').querySelectorAll('[data-id]')].find(e=>e.dataset.id===held)?.focus();
   drawn=[];$('graphs').innerHTML='';
   if(none){$('graphs').innerHTML='<p class="gone">There is no pull in this run to plot against RPM. Switch to By time, or pick another run.</p>';return}
+  if(single())return oneGraph();
   for(const p of P){
     const f=document.createElement('figure'),all=series(p),live=all.filter(s=>!s.stale),cmp=!one(),c=chans(p);
     const what=cmp&&p.ch==='ign'?'largest of all cylinder channels':cmp&&c.length>1?esc(LABEL[c[0]]||c[0])+' only':'';
-    f.innerHTML=`<figcaption><b>${esc(p.name)}</b><span>${[p.unit,what].filter(Boolean).join(', ')}</span>${live.length>1||cmp||c.length>1?live.map(s=>`<button class="key" data-k="${esc(s.key)}" aria-pressed="${!ui.hide.includes(s.key)}"><i class="k" style="background:${s.color}"></i>${esc(s.name)}<output></output></button>`).join(''):`<span class="key" data-k="${esc(live[0]?.key||'')}"><output></output></span>`}</figcaption>`
+    f.innerHTML=`<figcaption><b>${esc(p.name)}</b><span>${[unitOf(c[0],p.unit),what].filter(Boolean).join(', ')}</span>${live.length>1||cmp||c.length>1?live.map(s=>`<button class="key" data-k="${esc(s.key)}" aria-pressed="${!ui.hide.includes(s.key)}"><i class="k" style="background:${s.color}"></i>${esc(s.name)}<output></output></button>`).join(''):`<span class="key" data-k="${esc(live[0]?.key||'')}"><output></output></span>`}</figcaption>`
       +(live.length?'<svg tabindex="0" role="img"></svg>':`<p class="gone">Not updating in ${one()?'this run':'these runs'}.</p>`);
     $('graphs').append(f);
-    if(live.length){const o={p,f,svg:f.querySelector('svg'),s:live};o.svg.setAttribute('aria-label',p.name+' graph. Left and right arrow keys move the reading.');draw(o);drawn.push(o)}
+    if(live.length){const o={p,f,svg:f.querySelector('svg'),s:live};o.svg.setAttribute('aria-label',p.name+' graph. Left and right arrow keys move the reading.');drawn.push(o)}
   }
+  drawn.forEach(draw);
 }
-const ML=44,MR=14,MT=16,MB=24;
+const ML=44,MR=14,MT=15,MB=20;
 function draw(o){
   const {p,svg}=o,W=svg.clientWidth||600,H=p.h,[x0,x1]=domain(),S1=o.s.filter(s=>!ui.hide.includes(s.key));
   svg.style.height=H+'px';
   let lo=Infinity,hi=-Infinity;for(const s of S1)s.y.forEach((v,k)=>{if(!isNaN(v)&&s.x[k]>=x0&&s.x[k]<=x1){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
   if(lo>hi){lo=0;hi=1}
-  const lim=p.safe?safety():0;if(lim&&hi>lim*.8)hi=Math.max(hi,lim);
-  if(p.zero)lo=Math.min(0,lo);if(hi-lo<2){hi+=1;if(!p.zero)lo-=1}
+  const lim=p.safe?conv('Boost',safety()):0,least=size(o.s[0].c);if(lim&&hi>lim*.8)hi=Math.max(hi,lim);
+  if(p.zero)lo=Math.min(0,lo);if(hi-lo<2*least){hi+=least;if(!p.zero)lo-=least}
   const pad=(hi-lo)*.06;hi+=pad;if(!p.zero)lo-=pad;
   const X=o.X=v=>ML+(v-x0)/(x1-x0)*(W-ML-MR),Y=o.Y=v=>H-MB-(v-lo)/(hi-lo)*(H-MB-MT);
   let h=`<defs><clipPath id="cl-${esc(p.id)}"><rect x="${ML}" y="0" width="${W-ML-MR}" height="${H-MB+2}"/></clipPath></defs>`;
-  for(const v of ticks(lo,hi,H>200?5:4))if(!(p.step&&v%1))h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${ML-8}" y="${Y(v)+4}" text-anchor="end">${v>=1000?v.toLocaleString('en-US'):v}</text>`;
-  const xt=ticks(x0,x1,W<600?4:8);xt.forEach((v,k)=>{if(X(v)<W-MR-10||k<xt.length-1)h+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${ui.axis==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
-  if(ui.axis==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${MT}" y2="${H-MB}" stroke="var(--axis)"/>`;
-  if(lim&&lim<=hi)h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--act)" stroke-width="1.5"/><text class="strong" x="${ML+6}" y="${Y(lim)-5}">BoostSafety ${lim}</text>`;
-  h+=`<g clip-path="url(#cl-${esc(p.id)})">`;
+  for(const v of ticks(lo,hi,H>200?6:3))if(!(p.step&&v%1))h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${ML-8}" y="${Y(v)+4}" text-anchor="end">${v>=1000?v.toLocaleString('en-US'):v}</text>`;
+  const xt=ticks(x0,x1,W<600?4:10);xt.forEach((v,k)=>{h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${MT}" y2="${H-MB}" stroke="var(--grid)"/>`;if(X(v)<W-MR-10||k<xt.length-1)h+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${ui.axis==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
+  if(ui.axis==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${MT}" y2="${H-MB}" stroke="var(--dim)"/>`;
+  if(lim&&lim<=hi)h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-dasharray="6 4"/><text class="strong" x="${ML+6}" y="${Y(lim)+13}">BoostSafety ${bar()?psi(safety()):lim}</text>`;
+  h+=`<rect x="${ML}" y="${MT}" width="${W-ML-MR}" height="${H-MB-MT}" fill="none" stroke="var(--line)"/><g clip-path="url(#cl-${esc(p.id)})">`;
   for(const s of S1){let d='',up=1,lone='';s.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
       if(k&&L.t[s.i[k]]-L.t[s.i[k-1]]>5*L.dt)up=1;
       if(p.step&&!up)d+='H'+X(s.x[k]).toFixed(1);d+=(up?'M':'L')+X(s.x[k]).toFixed(1)+' '+Y(v).toFixed(1);up=0});
     h+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`}
   h+='</g>';
   // Label the highest point of the main line.
-  if(one()&&p.safe&&S1[0]){const s=S1[0];let m=-1;s.y.forEach((v,k)=>{if(s.x[k]>=x0&&s.x[k]<=x1&&(m<0||v>s.y[m]))m=k});if(m>=0){const px=X(s.x[m]);h+=`<circle cx="${px}" cy="${Y(s.y[m])}" r="4.5" fill="${s.color}" stroke="var(--bg)" stroke-width="2"/><text class="strong" x="${px}" y="${Y(s.y[m])+21}" text-anchor="${px>W-40?'end':'middle'}">${n1(s.y[m])}</text>`}}
+  if(one()&&p.safe&&S1[0]){const s=S1[0];let m=-1;s.y.forEach((v,k)=>{if(s.x[k]>=x0&&s.x[k]<=x1&&(m<0||v>s.y[m]))m=k});if(m>=0){const px=X(s.x[m]);h+=`<circle cx="${px}" cy="${Y(s.y[m])}" r="4.5" fill="${s.color}" stroke="var(--bg)" stroke-width="2"/><text class="strong" x="${px}" y="${Y(s.y[m])+21}" text-anchor="${px>W-40?'end':'middle'}">${show(s.c,s.y[m])}</text>`}}
   svg.innerHTML=h+`<rect class="box" y="${MT}" height="${H-MB-MT}" fill="var(--ink)" opacity=".12" width="0"/><g class="cur" style="display:none"><line y1="${MT}" y2="${H-MB}" stroke="var(--ink)"/><text class="strong" y="12"></text>${S1.map(s=>`<circle r="4.5" fill="${s.color}" stroke="var(--bg)" stroke-width="2"/>`).join('')}</g>`;
   o.live=S1;o.W=W;o.inv=px=>x0+(px-ML)/(W-ML-MR)*(x1-x0);
 }
-function near(s,x){let b=-1,d=Infinity;for(let k=0;k<s.x.length;k++){const e=Math.abs(s.x[k]-x);if(e<d){d=e;b=k}}return d<=(ui.axis==='rpm'?150:Math.max(3*L.dt,.02))?b:-1}
+/* ---------- every channel on one graph ---------- */
+const FIRST=[...MAIN,'IAT','FuelP High','FuelP Low','Speed','Load','Fuel Trims','GEAR','ECU Boost','Ign_2','Ign_3','Ign_4','Ign_5','Ign_6'],DASH=['','7 4','2 4','11 3 2 3','16 5'];
+const order=()=>[...FIRST.filter(c=>L.names.includes(c)),...L.names.filter(c=>!FIRST.includes(c))];
+// Channels in one family share a scale, so boost can be read against target and the cylinders against each other.
+const family=c=>/^(Boost|Boost2|ECU Boost|Target|ECU Target)$/.test(c)?'boost':/^(Pedal|Throttle|WGDC|WGDC_FF)$/.test(c)?'pct':/^Ign_\d$/.test(c)?'ign':/^(GPS )?Speed$/.test(c)?'speed':/^Fuel Trims/.test(c)?'trims':/^(Oil|Water|Trans) Temp$/.test(c)?'temps':c;
+const UNIT1={RPM:'rpm',Pedal:'%',Throttle:'%',WGDC:'%',WGDC_FF:'%',Timing:'°',Speed:'mph','GPS Speed':'mph'};
+function oneGraph(){
+  const list=order(),r=mainRun();let i,x;
+  const own=[];for(const q of L.runs)for(let k=q.a;k<=q.b;k++)own[k]=q;
+  if(whole()){i=own.map((q,k)=>k).filter(k=>own[k]);x=i.map(k=>L.t[k]-L.t[0])}else[i,x]=xs(r);
+  const s=list.map((c,k)=>({key:'one|'+c,c,name:LABEL[c]||c,color:`var(--s${k%8})`,dash:DASH[(k>>3)%5],i,x,y:i.map(j=>conv(c,val(own[j],c,j)))}));
+  const span={};for(const q of s){const g=span[family(q.c)]??=[Infinity,-Infinity];for(const v of q.y)if(!isNaN(v)){g[0]=Math.min(g[0],v);g[1]=Math.max(g[1],v)}}
+  for(const g in span){let [lo,hi]=span[g];if(g==='pct'){lo=0;hi=Math.max(100,hi)}if(g==='boost'||g==='ign')lo=Math.min(0,lo);if(!(hi>lo)){lo=(isFinite(lo)?lo:0)-1;hi=lo+2}span[g]=[lo,hi+(hi-lo)*.03]}
+  const f=document.createElement('figure');
+  f.innerHTML='<p class="scale"></p><svg tabindex="0" role="img" aria-label="All chosen channels on one graph. Left and right arrow keys move the reading; the values are in the channel list."></svg>'
+    +(ax()==='rpm'?'':'<svg id="nav" tabindex="0" role="img" aria-label="Zoom window. Left and right arrow keys move it, up and down make it narrower or wider."></svg>')
+;
+  const list1=document.createElement('div');list1.innerHTML='<div class="sets"><button data-set="main">Main</button><button data-set="all">All</button><button data-set="none">None</button></div><div class="list">'
+    +s.map(q=>`<label class="item ch" data-k="${esc(q.key)}" data-c="${esc(q.c)}"><input type="checkbox" ${ui.one.includes(q.c)?'checked':''}><svg viewBox="0 0 22 6" aria-hidden="true"><path d="M0 3H22" stroke="${q.color}" stroke-width="2.5" stroke-dasharray="${q.dash}"/></svg><span>${esc(q.name)} <small>${esc(unitOf(q.c,UNIT1[q.c]||(/^Ign_/.test(q.c)?'°':'')))}</small></span><output></output></label>`).join('')+'</div>';
+  $('side').append(list1);
+  $('graphs').append(f);
+  const o={f:$('work'),svg:f.querySelector('svg'),s,span,own,draw:drawOne,nav:f.querySelector('#nav')};drawn=[o];drawOne(o);
+  const pick=c=>{if(hot!==c){hot=c;drawOne(o);cursor(cur)}};
+  const box=list1.querySelector('.list'),name=e=>e.target.closest('.ch')?.dataset.c||null;
+  box.addEventListener('pointerover',e=>{if(e.pointerType!=='touch'){const c=name(e);pick(ui.one.includes(c)?c:null)}});
+  box.addEventListener('pointerleave',()=>pick(null));
+  const sync=()=>{save();list1.querySelectorAll('.ch').forEach(b=>b.querySelector('input').checked=ui.one.includes(b.dataset.c));drawOne(o);cursor(cur)};
+  box.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')){const c=name(e);pick(ui.one.includes(c)?c:null)}});box.addEventListener('focusout',()=>pick(null));
+  box.addEventListener('change',e=>{const c=name(e);if(!c)return;const on=!ui.one.includes(c);ui.one=on?[...ui.one,c]:ui.one.filter(k=>k!==c);if(on)o.lead=c;hot=null;sync()});
+  list1.querySelector('.sets').addEventListener('click',e=>{const k=e.target.dataset.set;if(k){ui.one=k==='all'?list.slice():k==='main'?MAIN.slice():[];o.lead=null;sync()}});
+  if(o.nav)slider(o);
+}
+function drawOne(o){
+  const {svg,s,span}=o,W=svg.clientWidth||600,H=W<600?320:Math.min(720,Math.max(440,innerHeight-190)),T=whole()?36:15,[x0,x1]=domain(),on=s.filter(q=>ui.one.includes(q.c));
+  svg.style.height=H+'px';
+  const X=o.X=v=>ML+(v-x0)/(x1-x0)*(W-ML-MR);o.Yc=(c,v)=>{const [lo,hi]=span[family(c)];return H-MB-(v-lo)/(hi-lo)*(H-MB-T)};
+  const lead=on.find(q=>q.c===hot)||on.find(q=>q.c===o.lead)||on[0];
+  let h=`<defs><clipPath id="cl-one"><rect x="${ML}" y="0" width="${W-ML-MR}" height="${H-MB+2}"/></clipPath></defs>`;
+  if(lead){const [lo,hi]=span[family(lead.c)];for(const v of ticks(lo,hi,5)){const y=o.Yc(lead.c,v);h+=`<line x1="${ML}" x2="${W-MR}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${ML-8}" y="${y+4}" text-anchor="end">${v>=1000?v.toLocaleString('en-US'):v}</text>`}}
+  const xt=ticks(x0,x1,W<600?4:12);xt.forEach((v,k)=>{const e=X(v)>W-MR-12;h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-MB}" stroke="var(--grid)"/><text x="${X(v)}" y="${H-5}" text-anchor="${e?'end':'middle'}">${ax()==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
+  if(whole())for(const r of L.runs){const a=Math.max(x0,L.t[r.a]-L.t[0]),b=Math.min(x1,L.t[r.b]-L.t[0]);if(b<=a)continue;const w=X(b)-X(a);h+=`<rect x="${X(a)}" y="${T-4}" width="${w}" height="${H-MB-T+4}" fill="none" stroke="var(--line)"/>`+(w>14?`<text class="strong" x="${(X(a)+X(b))/2}" y="${T-9}" text-anchor="middle">${w>48?'Run '+r.id:r.id}</text>`:'')}
+  else if(ax()==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H-MB}" stroke="var(--dim)"/>`;
+  h+=`<rect x="${ML}" y="${T}" width="${W-ML-MR}" height="${H-MB-T}" fill="none" stroke="var(--line)"/><g clip-path="url(#cl-one)">`;
+  for(const q of on.filter(q=>q!==lead).concat(lead||[])){let d='',up=1;q.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
+      if(k&&(L.t[q.i[k]]-L.t[q.i[k-1]]>5*L.dt||o.own[q.i[k]]!==o.own[q.i[k-1]]))up=1;
+      d+=(up?'M':'L')+X(q.x[k]).toFixed(1)+' '+o.Yc(q.c,v).toFixed(1);up=0});
+    h+=`<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.c===hot?3:1.8}" stroke-dasharray="${q.dash}" opacity="${hot&&q.c!==hot?.18:1}" stroke-linejoin="round"/>`}
+  svg.innerHTML=h+`</g><rect class="box" y="${T}" height="${H-MB-T}" fill="var(--ink)" opacity=".12" width="0"/><g class="cur" style="display:none"><line y1="${T}" y2="${H-MB}" stroke="var(--ink)"/><text class="strong" y="12"></text>${on.map(q=>`<circle r="4" fill="${q.color}" stroke="var(--bg)" stroke-width="1.5"/>`).join('')}</g>`;
+  o.live=on;o.W=W;o.inv=px=>x0+(px-ML)/(W-ML-MR)*(x1-x0);
+  const mates=lead?on.filter(q=>family(q.c)===family(lead.c)).map(q=>q.name):[];
+  o.f.querySelector('.scale').innerHTML=lead?`<span>Scale on the left: <b>${esc(mates.join(', '))}</b> ${esc(unitOf(lead.c,UNIT1[lead.c]||''))}</span><span>Other lines each have their own scale, so compare their shapes, not their heights.</span>`:'<span>No channels are on. Select one below.</span>';
+  $('reset').hidden=!zoom;if(o.nav)drawNav(o);
+}
+const ends=o=>[o.s[0].x[0],o.s[0].x.at(-1)];
+function drawNav(o){
+  const n=o.nav,W=n.clientWidth||600,H=44,[a,b]=ends(o),X=v=>ML+(v-a)/(b-a)*(W-ML-MR),q=o.s.find(k=>k.c==='Boost')||o.s[0],[lo,hi]=o.span[family(q.c)],[x0,x1]=domain(),p=Math.max(ML,X(x0)),e=Math.min(W-MR,X(x1));let d='',up=1;
+  q.y.forEach((v,k)=>{if(isNaN(v)||k&&o.own[q.i[k]]!==o.own[q.i[k-1]])up=1;if(!isNaN(v)){d+=(up?'M':'L')+X(q.x[k]).toFixed(1)+' '+(H-6-(v-lo)/(hi-lo)*(H-14)).toFixed(1);up=0}});
+  const grip=x=>`<rect x="${x-5}" y="11" width="8" height="22" rx="1" fill="var(--ink)" style="cursor:ew-resize"/>`;
+  n.innerHTML=`<rect x="${ML}" width="${W-ML-MR}" height="${H}" fill="var(--chrome)"/><path d="${d}" fill="none" stroke="var(--dim)" stroke-width="1.5"/><rect x="${p}" y="1" width="${Math.max(2,e-p)}" height="${H-2}" fill="var(--ink)" fill-opacity=".08" stroke="var(--dim)"/>${grip(p)}${grip(e)}`;
+}
+function slider(o){
+  const n=o.nav,at=e=>{const [a,b]=ends(o),W=n.clientWidth;return a+(e.clientX-n.getBoundingClientRect().left-ML)/(W-ML-MR)*(b-a)};let g=null;
+  const set=(p,q)=>{const [a,b]=ends(o),min=Math.min(.3,b-a),w=Math.max(min,q-p);p=Math.min(Math.max(a,p),b-w);q=Math.min(b,p+w);zoom=p<=a+1e-6&&q>=b-1e-6&&(whole()||scope()==='full')?null:[p,q];drawOne(o);cursor(null)};
+  n.addEventListener('pointerdown',e=>{const [a,b]=ends(o),v=at(e),[p,q]=domain().map((k,i)=>i?Math.min(b,k):Math.max(a,k)),tol=14*(b-a)/n.clientWidth;n.setPointerCapture(e.pointerId);
+    g=Math.abs(v-q)<=tol&&Math.abs(v-q)<=Math.abs(v-p)?{k:'r',p,q}:Math.abs(v-p)<=tol?{k:'l',p,q}:{k:'m',w:q-p,off:v>p&&v<q?v-p:(q-p)/2};if(g.k==='m'&&!(v>p&&v<q))set(v-g.off,v-g.off+g.w)});
+  n.addEventListener('pointermove',e=>{if(!g)return;const v=at(e);if(g.k==='m')set(v-g.off,v-g.off+g.w);else if(g.k==='l')set(Math.min(v,g.q-.3),g.q);else{const [a,b]=ends(o),q=Math.min(b,Math.max(v,g.p+.3));set(g.p,q)}});
+  for(const t of['pointerup','pointercancel'])n.addEventListener(t,()=>g=null);
+  n.addEventListener('keydown',e=>{const [p,q]=domain(),w=q-p,k={ArrowLeft:[-.2,-.2],ArrowRight:[.2,.2],ArrowUp:[.15,-.15],ArrowDown:[-.2,.2]}[e.key];if(k){e.preventDefault();set(p+k[0]*w,q+k[1]*w)}});
+}
+function near(s,x){let b=-1,d=Infinity;for(let k=0;k<s.x.length;k++){const e=Math.abs(s.x[k]-x);if(e<d){d=e;b=k}}return d<=(ax()==='rpm'?150:Math.max(3*L.dt,.02))?b:-1}
 let cur=null;
 function cursor(x){
   cur=x;for(const o of drawn){
     const g=o.svg.querySelector('.cur'),[x0,x1]=domain(),on=x!=null&&x>=x0&&x<=x1;g.style.display=on?'':'none';
     const dots=g.querySelectorAll('circle'),t=g.querySelector('text');
-    if(on){const px=o.X(x);g.querySelector('line').setAttribute('x1',px);g.querySelector('line').setAttribute('x2',px);t.setAttribute('x',px);t.setAttribute('text-anchor',px>o.W-60?'end':px<80?'start':'middle');t.textContent=ui.axis==='rpm'?Math.round(x).toLocaleString('en-US')+' rpm':n1(x,2)+' s'}
+    if(on){const px=o.X(x);g.querySelector('line').setAttribute('x1',px);g.querySelector('line').setAttribute('x2',px);t.setAttribute('x',px);t.setAttribute('text-anchor',px>o.W-60?'end':px<80?'start':'middle');t.textContent=ax()==='rpm'?Math.round(x).toLocaleString('en-US')+' rpm':n1(x,2)+' s'}
     o.f.querySelectorAll('output').forEach(e=>e.textContent='');
-    if(on)o.live.forEach((s,k)=>{const j=near(s,x),v=j<0?NaN:s.y[j],ok=!isNaN(v);dots[k].style.display=ok?'':'none';if(ok){dots[k].setAttribute('cx',o.X(s.x[j]));dots[k].setAttribute('cy',o.Y(v))}
-      const e=[...o.f.querySelectorAll('.key')].find(b=>b.dataset.k===s.key)?.querySelector('output');if(e)e.textContent=ok?(v%1||/^(Boost|Target|AFR|Timing|Ign)/.test(s.key.split('|')[1])?n1(v):v.toLocaleString('en-US')):'–'})}
+    if(on)o.live.forEach((s,k)=>{const j=near(s,x),v=j<0?NaN:s.y[j],ok=!isNaN(v);dots[k].style.display=ok?'':'none';if(ok){dots[k].setAttribute('cx',o.X(s.x[j]));dots[k].setAttribute('cy',o.Yc?o.Yc(s.c,v):o.Y(v))}
+      const e=[...o.f.querySelectorAll('[data-k]')].find(b=>b.dataset.k===s.key)?.querySelector('output');if(e)e.textContent=show(s.c,v)})}
 }
-const G=$('graphs'),at=e=>{const v=e.target.closest?.('figure svg');return v&&drawn.find(o=>o.svg===v)},snap=x=>{const s=drawn[0]?.s[0];if(!s||!one())return x;const j=near(s,x);return j<0?x:s.x[j]};
+const G=$('graphs'),at=e=>{const v=e.target.closest?.('figure svg');return v&&drawn.find(o=>o.svg===v)},snap=x=>{const s=drawn[0]?.s[0];if(!s||!(one()||single()))return x;const j=near(s,x);return j<0?x:s.x[j]};
 let drag=null;
 G.addEventListener('pointerdown',e=>{const o=at(e);if(!o)return;const px=e.clientX-o.svg.getBoundingClientRect().left;if(e.pointerType==='touch')return cursor(snap(o.inv(px)));if(e.button)return;drag={o,px};o.svg.setPointerCapture(e.pointerId)});
 G.addEventListener('pointermove',e=>{const o=drag?.o||at(e);if(!o)return;const px=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left));cursor(snap(o.inv(px)));
@@ -405,11 +526,11 @@ G.addEventListener('keydown',e=>{const o=at(e);if(!o)return;const s=o.s[0],[x0,x
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();
   let j=cur==null?s.x.findIndex(x=>x>=x0):near(s,cur)+(e.key==='ArrowRight'?1:-1);if(j>=0&&j<s.x.length&&s.x[j]>=x0&&s.x[j]<=x1)cursor(s.x[j])});
 G.addEventListener('click',e=>{const k=e.target.closest('button.key')?.dataset.k;if(!k)return;ui.hide=ui.hide.includes(k)?ui.hide.filter(x=>x!==k):[...ui.hide,k];save();const b=e.target.closest('button.key');b.setAttribute('aria-pressed',!ui.hide.includes(k));draw(drawn.find(o=>o.f.contains(b)));cursor(null)});
-function redraw(){$('reset').hidden=!zoom;drawn.forEach(draw);cursor(null)}
+function redraw(){$('reset').hidden=!zoom;drawn.forEach(o=>(o.draw||draw)(o));cursor(null)}
 
 /* ---------- raw values and settings ---------- */
 function rows(){
-  const r=run(sel[0]);$('rowsof').textContent=`Run ${r.id}, ${r.b-r.a+1} rows. ${r.stale.size?'Struck-out values were not updating.':''}`;
+  const r=run(sel[0]);$('rowsof').textContent=`Run ${r.id}, ${r.b-r.a+1} rows, in the units the JB4 logged. ${r.stale.size?'Struck-out values were not updating.':''}`;
   let h='<table><thead><tr><th>Time, s</th>'+L.names.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>';
   const end=Math.min(r.b,r.a+599);for(let i=r.a;i<=end;i++)h+=`<tr><td>${n1(L.t[i]-r.t0,2)}</td>`+L.names.map(c=>{const v=L.cols[c][i],old=r.stale.has(c)&&i>=r.old[0]&&i<=r.old[1];return `<td${old?' class="old"':''}>${isNaN(v)?'–':v}</td>`}).join('')+'</tr>';
   $('rows').innerHTML=h+'</tbody></table>'+(end<r.b?`<p class="gone">Showing the first 600 rows. Copy as CSV gives all ${r.b-r.a+1}.</p>`:'');
@@ -422,20 +543,23 @@ function settings(){
 }
 
 /* ---------- controls ---------- */
-const change=()=>{zoom=null;overview();table();graphs();if($('d-rows').open)rows()};
-$('over').addEventListener('click',e=>{const id=+e.target.dataset?.id;if(id){toggle(id,!(e.ctrlKey||e.metaKey||e.shiftKey));change()}});
+const change=id=>{zoom=null;if(id&&whole()){const r=run(id),m=(L.t[r.b]-L.t[r.a])*.03;zoom=[L.t[r.a]-L.t[0]-m,L.t[r.b]-L.t[0]+m]}overview();table();graphs();if($('d-rows').open)rows()};
+$('over').addEventListener('click',e=>{const id=+e.target.dataset?.id;if(id){const solo=!(e.ctrlKey||e.metaKey||e.shiftKey);toggle(id,solo);change(solo&&id)}});
 $('runs').addEventListener('click',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;const id=+tr.dataset.id;
-  if(e.target.closest('label')){if(e.target.tagName!=='INPUT')return;toggle(id);change();$('c'+id).focus()}else{toggle(id,true);change()}});
-$('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui.mode=v;zoom=null;save();graphs()}};
+  if(e.target.closest('label')){if(e.target.tagName!=='INPUT')return;toggle(id);change();$('c'+id).focus()}else{toggle(id,true);change(id)}});
+$('view').onclick=e=>{const v=e.target.dataset.v;if(v){ui.view=v;zoom=null;hot=null;save();graphs()}};
+$('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui[single()?'mode1':'mode']=v;zoom=null;save();graphs()}};
 $('axis').onclick=e=>{const v=e.target.dataset.v;if(v){ui.axis=v;zoom=null;save();graphs()}};
 $('reset').onclick=()=>{zoom=null;redraw()};
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;if(p)ui.show=ui.show.includes(p)?ui.show.filter(x=>x!==p):[...ui.show,p];else ui.extra=ui.extra.filter(c=>c!==b.dataset.x);save();graphs()});
-$('chips').addEventListener('change',e=>{if(e.target.value){ui.extra=[...ui.extra,e.target.value];save();graphs()}});
+$('side').addEventListener('change',e=>{const {p,x}=e.target.dataset;if(e.target.id==='more'){if(!e.target.value)return;ui.extra=[...ui.extra,e.target.value]}else if(p)ui.show=ui.show.includes(p)?ui.show.filter(k=>k!==p):[...ui.show,p];else if(x)ui.extra=ui.extra.filter(c=>c!==x);else return;save();graphs()});
 for(const k of['from','to'])$(k).addEventListener('input',()=>{const a=+$('from').value,b=+$('to').value;if(b>a&&a>=0){ui.from=a;ui.to=b;L.runs.forEach(r=>S[r.id]=stats(r));table()}});
+for(const g of['press','temp']){$(g).value=ui[g];$(g).onchange=e=>{ui[g]=e.target.value;save();if(!L)return;const z=zoom;overview();table();graphs();if(z){zoom=z;redraw()}}}
 $('unit').onchange=e=>{ui.unit=e.target.value;save();reopen(true)};
 $('d-rows').addEventListener('toggle',e=>{if(e.target.open)rows()});
 $('copy').onclick=async()=>{const r=run(sel[0]),o=['time_s,'+L.names.join(',')];for(let i=r.a;i<=r.b;i++)o.push([n1(L.t[i]-r.t0,2),...L.names.map(c=>isNaN(L.cols[c][i])?'':L.cols[c][i])].join(','));
   let m='Copied';try{await navigator.clipboard.writeText(o.join('\n'))}catch{m='Copy was blocked by the browser'}$('copy').textContent=m;setTimeout(()=>$('copy').textContent='Copy as CSV',1800)};
+
+$('wipe').onclick=()=>{store.del('log');store.del('ui');$('wiped').textContent='Cleared from this browser. The log on screen goes away when you close or reload the page.'};
 
 let now=null;
 function reopen(keep){load(now.name,now.text,keep)}
@@ -450,7 +574,7 @@ addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('d
 const kept=store.get('log');
 if(kept?.text)open(kept.name,kept.text);
 if(!L&&window.JB4_LOG)open(window.JB4_LOG.name,window.JB4_LOG.text);
-if(!L){document.body.classList.add('empty');$('openl').textContent='Open a log';$('sum').textContent='Open a JB4 CSV log, or drop one anywhere on this page. It is read in your browser and not uploaded.'}
+if(!L){document.body.classList.add('empty');$('sum').textContent='Logs are read in your browser and are not uploaded.'}
 let w0=innerWidth;const ro=new ResizeObserver(()=>{if(L&&innerWidth!==w0){w0=innerWidth;overview();redraw()}});ro.observe(document.body);
 document.fonts?.ready.then(()=>L&&overview());
 }
