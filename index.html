@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JB4 log viewer</title>
+<meta name="claude:search" content="A viewer for JB4 tuner datalogs in CSV form. It splits a log into runs, lists each run's boost, speed, air-fuel ratio and timing figures, and draws stacked line graphs with a shared cursor, zoom and run-against-run comparison. Dark gauge-style timeline on top, plain white graphs below. Also known as a datalog viewer or car data log plotter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--dim:light-dark(#5f5f5f,#a3a3a3);
+--grid:light-dark(#e7e7e7,#303030);--axis:light-dark(#c2c2c2,#4a4a4a);--wash:light-dark(#f3f3f2,#242424);--pick:light-dark(#fdecea,#3a2220);
+--dial:light-dark(#1b1c1e,#0c0d0e);--dial2:light-dark(#303236,#26282b);--red:#ff5244;--act:light-dark(#c62a1d,#ff6a5d);
+--s0:light-dark(#257de0,#338ced);--s1:light-dark(#f47230,#e76624);--s2:light-dark(#00b894,#00a888);--s3:light-dark(#f2a600,#d28e05);--s4:light-dark(#ee7fac,#e24d8b);--s5:light-dark(#008a17,#0aac23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,40px);font-weight:700}h2{font-size:26px;font-weight:700}
+p{margin:0}
+.in{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,40px)}
+button,select,input,.btn{font:inherit;font-size:16px;color:inherit}
+button,.btn,select{min-height:44px;border:1px solid var(--axis);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer}
+button:hover,.btn:hover,select:hover{background:var(--wash)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]:focus-visible+.btn{outline:3px solid var(--red);outline-offset:2px}
+
+header{background:var(--dial);color:#f4f4f2;padding-block:22px 14px}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.top p{color:#b9bbbd;overflow-wrap:anywhere;margin-top:4px}
+.top .btn{display:inline-flex;align-items:center;background:#f4f4f2;color:#1b1c1e;border:0;font-weight:600}
+.top .btn:hover{background:#fff}.top .acts{display:flex;gap:10px;flex-wrap:wrap}
+.top button{background:none;border-color:#6d7074}.top button:hover{background:var(--dial2)}
+#over{display:block;width:100%;height:178px;margin-top:14px}
+#over text{fill:#b9bbbd;font-size:13px}#over .hit{cursor:pointer;fill:transparent}#over g:hover .bed{fill:#3a3d42}
+#err{background:#8f1d13;color:#fff;border-radius:6px;padding:10px 14px;margin-top:12px}#err:empty{display:none}
+
+.empty main,.empty #over,.empty footer{display:none}.empty header{min-height:100vh;padding-block-start:clamp(40px,18vh,180px)}.empty .top{flex-direction:column;align-items:start}
+
+section{padding-block:28px 8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.bar label{color:var(--dim)}.bar input[type=number]{width:72px;min-height:44px;border:1px solid var(--axis);border-radius:6px;background:var(--bg);padding:0 8px;margin-inline:4px;color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-weight:500;font-size:14px;line-height:1.25;color:var(--dim);text-align:right;vertical-align:bottom;padding:6px 10px}
+td{text-align:right;padding:0 10px;height:46px;border-top:1px solid var(--grid);white-space:nowrap}
+th.l,td.l{text-align:left}
+#runs tbody tr{cursor:pointer}#runs tbody tr:hover{background:var(--wash)}#runs tr.on{background:var(--pick)}
+#runs td small{display:block;color:var(--dim);font-size:13px;line-height:1.2}
+#runs .name{display:flex;align-items:center;gap:6px;height:46px}
+#runs .name label{display:grid;place-items:center;width:40px;height:44px;cursor:pointer;margin-left:-8px}
+#runs input{width:20px;height:20px;accent-color:var(--act)}
+#runs .name button{border:0;background:none;padding:0 4px;font-weight:600}
+i.k{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
+.none{color:var(--dim)}
+
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 4px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+[aria-pressed=true]{background:var(--ink)!important;color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}.chips button{padding:0 12px;border-radius:22px}
+.notes{display:grid;gap:6px;margin-top:10px;padding:0;list-style:none;max-width:78ch}
+.notes li{display:grid;grid-template-columns:20px 1fr;gap:8px}.notes svg{width:18px;height:18px;margin-top:3px}
+figure{margin:18px 0 0}
+figcaption{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center;min-height:32px}
+figcaption b{font-weight:600}figcaption>span{color:var(--dim)}
+.key{border:0!important;background:none!important;color:var(--ink)!important;min-height:32px;padding:0 2px;display:inline-flex;align-items:center;gap:7px;font-size:15px}
+.key[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.key output{font-weight:600;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:left}
+figure svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+figure svg text{fill:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+figure svg text.strong{fill:var(--ink);font-weight:600}
+.gone{color:var(--dim);background:var(--wash);border-radius:6px;padding:14px 16px}
+.hint{color:var(--dim);font-size:15px;margin-top:14px}
+
+details{border-top:1px solid var(--axis);padding:4px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;min-height:48px;display:flex;align-items:center;gap:8px}
+summary::before{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-inline:2px 6px}
+details[open]>summary::before{transform:rotate(45deg)}
+#rows{max-height:460px;overflow:auto;border:1px solid var(--grid);margin-block:10px 20px}
+#rows th{position:sticky;top:0;background:var(--wash);white-space:nowrap;padding:8px 10px}#rows td{height:30px;font-size:14px}#rows td.old{color:var(--dim);text-decoration:line-through}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 28px;margin:6px 0 20px}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--grid);padding:7px 0}dl .w{grid-column:1/-1}
+dt{color:var(--dim)}dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+footer{padding-block:18px 40px}
+body.drop::after{content:"Drop the log to open it";position:fixed;inset:12px;display:grid;place-items:center;background:#1b1c1eee;color:#fff;font-size:28px;font-weight:600;border-radius:10px;border:3px dashed var(--red)}
+@media(max-width:600px){section{padding-block-start:22px}table{font-size:15px}td,th{padding-inline:8px}#over{height:150px}.seg button,.chips button{padding-inline:11px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="top">
+    <div><h1>JB4 log viewer</h1><p id="sum">Reading the log…</p></div>
+    <div class="acts"><button id="back" hidden>Back to first log</button><span><input type="file" id="file" accept=".csv,.CSV,.txt,text/csv"><label class="btn" for="file" id="openl">Open another log</label></span></div>
+  </div>
+  <p id="err" role="alert"></p>
+  <svg id="over" role="img" aria-label="Boost over the whole log, split into runs. Pick a run here or in the table below."></svg>
+</div></header>
+
+<main class="in">
+<section aria-labelledby="h-runs">
+  <div class="bar"><h2 id="h-runs">Runs</h2>
+    <div><label for="from">Speed split from</label> <input type="number" id="from" min="0" max="250" step="5" inputmode="numeric"><label for="to">to</label> <input type="number" id="to" min="5" max="250" step="5" inputmode="numeric"><label for="to">mph</label></div></div>
+  <div class="scroll"><table id="runs"><thead></thead><tbody></tbody></table></div>
+</section>
+
+<section aria-labelledby="h-graph">
+  <h2 id="h-graph">Graphs</h2>
+  <ul class="notes" id="notes"></ul>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="What to show" id="mode"><button data-v="pull">Pull only</button><button data-v="full">Whole recording</button></div>
+    <div class="seg" role="group" aria-label="Horizontal axis" id="axis"><button data-v="time">By time</button><button data-v="rpm">By RPM</button></div>
+    <button id="reset" hidden>Reset zoom</button>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Graphs shown"></div>
+  <div id="graphs"></div>
+  <p class="hint">Move over a graph to read every channel at that moment. Drag across to zoom in, double-click to zoom back out. Select a name above a graph to hide its line.</p>
+</section>
+
+<section aria-label="More from this log">
+  <details id="d-rows"><summary>Raw values</summary><div class="tools"><span id="rowsof"></span><button id="copy">Copy as CSV</button></div><div id="rows" tabindex="0"></div></details>
+  <details id="d-set"><summary>JB4 settings stored in this log</summary><dl id="meta"></dl></details>
+  <details><summary>How this log is read</summary>
+    <div class="tools"><label for="unit">One timestamp unit is</label><select id="unit"><option value="auto">Detect automatically</option><option value="0.1">0.1 second</option><option value="1">1 second</option></select><span id="unitsays"></span></div>
+    <ul>
+      <li>A block of all-zero rows, a repeated header, or a long time gap starts a new run.</li>
+      <li>A pull is the stretch where the pedal is at 50% or more for at least 1.2 seconds. Time 0 on the graphs is the moment the pedal goes down.</li>
+      <li>AFR and timing correction figures only count samples at 10 psi or more with the pedal down.</li>
+      <li>If throttle, AFR, timing, load and fuel pressure all stand still while the engine revs through a pull, those channels are treated as not updating and left out.</li>
+      <li>The split time is good to about one sample either way.</li>
+    </ul></details>
+</section>
+</main>
+<footer></footer>
+
+<!-- Optional: a log to show at start, as window.JB4_LOG = {name, text}. Without this file the page asks for one. -->
+<script src="log-data.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return JSON.parse(localStorage.getItem('jb4.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('jb4.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('jb4.'+k)}catch{}}};
+
+/* ---------- reading the file ---------- */
+// Other JB4 versions name the same channels differently; bring them to one name.
+const ALIAS={rpm:'RPM',enginespeed:'RPM',boost:'Boost',ecuboost:'ECU Boost',ecupsi:'ECU Boost',target:'Target',boosttarget:'Target',pedal:'Pedal',throttle:'Throttle',iat:'IAT',wgdc:'WGDC',
+fuelphigh:'FuelP High',fph:'FuelP High',fuelplow:'FuelP Low',fpl:'FuelP Low',timing:'Timing',ign1:'Timing',timingavg:'Timing Avg',avgign:'Timing Avg',afr:'AFR',gear:'GEAR',load:'Load',map:'Map',
+fueltrims:'Fuel Trims',trims:'Fuel Trims',speed:'Speed',mph:'Speed',gpsspeed:'GPS Speed',oiltemp:'Oil Temp',watertemp:'Water Temp',transtemp:'Trans Temp',ign2:'Ign_2',ign3:'Ign_3',ign4:'Ign_4',ign5:'Ign_5',ign6:'Ign_6',ign7:'Ign_7',ign8:'Ign_8'};
+const bare=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''), median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:NaN};
+
+function parse(name,text,unit){
+  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  const isHead=l=>/(^|[,;\t"])\s*time ?(stamp)?/i.test(l)&&/rpm/i.test(l);
+  const first=lines.findIndex(isHead);
+  if(first<0)throw Error('This file has no row starting with “timestamp” and an RPM column, so it does not look like a JB4 log.');
+  const sep=[',',';','\t'].sort((a,b)=>lines[first].split(b).length-lines[first].split(a).length)[0];
+  const cut=l=>l.split(sep).map(s=>s.trim().replace(/^"|"$/g,''));
+  const meta=[];
+  const words=r=>r.filter(s=>s&&isNaN(parseFloat(s))).length>=r.filter(Boolean).length*.7;
+  for(let i=0;i+1<first;i++){const k=cut(lines[i]),v=cut(lines[i+1]);if(words(k)&&k.length>1){k.forEach((n,j)=>n&&v[j]!==undefined&&meta.push([n,v[j]]));i++}}
+  const cols={},T=[],brk=new Set();let map=null;
+  for(let i=first;i<lines.length;i++){
+    if(isHead(lines[i])){map=cut(lines[i]).map((n,j)=>/^time/i.test(n)?'t':ALIAS[bare(n)]||n||'Column '+(j+1));brk.add(T.length);continue}
+    const r=cut(lines[i]).map(parseFloat);if(!(r.length>=3)||isNaN(r[map.indexOf('t')]))continue;
+    if(r.every((v,j)=>map[j]==='t'||!v)){brk.add(T.length);continue}
+    const n=T.length;T.push(r[map.indexOf('t')]);
+    map.forEach((c,j)=>{if(c!=='t')(cols[c]??=[])[n]=r[j]??NaN});
+  }
+  const n=T.length;if(n<5)throw Error('The header was found, but there are no readable data rows under it.');
+  for(const c in cols)for(let i=0;i<n;i++)cols[c][i]??=NaN;
+  if(cols.GEAR)cols.GEAR=cols.GEAR.map(g=>g>=1&&g<=10?g:NaN);
+  const dts=[];for(let i=1;i<n;i++)if(!brk.has(i)&&T[i]>T[i-1])dts.push(T[i]-T[i-1]);
+  // A JB4 samples many times a second, so steps of about 1 can only be tenths of a second.
+  const scale=unit==='auto'?(median(dts)>=.4?.1:1):+unit, dt=median(dts)*scale;
+  for(let i=1;i<n;i++)if(T[i]<T[i-1]||(T[i]-T[i-1])*scale>3)brk.add(i);
+  let off=0;const t=[];for(let i=0;i<n;i++){if(i&&T[i]<T[i-1])off+=T[i-1]-T[i]+10;t.push((T[i]+off)*scale)}
+  const cuts=[...brk].filter(b=>b>0&&b<n).sort((a,b)=>a-b),recs=[];let a=0;for(const c of[...cuts,n]){if(c-a>=3)recs.push([a,c-1]);a=c}
+  const names=Object.keys(cols).filter(c=>cols[c].some(v=>v));
+  const L={name,meta,cols,names,t,n,dt,scale,recs};L.runs=findRuns(L);return L;
+}
+
+function findRuns(L){
+  const {t,cols}=L,ped=cols.Pedal||cols.Throttle,rpm=cols.RPM,out=[];
+  const lo=(c,a,b)=>{let m=Infinity;for(let i=a;i<=b;i++)if(c[i]<m)m=c[i];return m},hi=(c,a,b)=>{let m=-Infinity;for(let i=a;i<=b;i++)if(c[i]>m)m=c[i];return m};
+  for(const [a,b] of L.recs){
+    let pulls=[],s=-1,last=-1;
+    if(ped)for(let i=a;i<=b+1;i++){const on=i<=b&&ped[i]>=50;if(on){if(s<0)s=i;last=i}else if(s>=0&&(i>b||t[i]-t[last]>.3)){pulls.push([s,last]);s=-1}}
+    pulls=pulls.filter(([p,q])=>t[q]-t[p]>=1.2&&hi(rpm,p,q)-lo(rpm,p,q)>=300);
+    if(pulls.length<2)out.push({a,b,p:pulls[0]||null});
+    else pulls.forEach((p,i)=>out.push({a:i?((pulls[i-1][1]+p[0])>>1)+1:a,b:i<pulls.length-1?(p[1]+pulls[i+1][0])>>1:b,p}));
+  }
+  const core=['Throttle','AFR','Timing','Load','FuelP High'].filter(c=>cols[c]);
+  const free=new Set(['RPM','Boost','Boost2','ECU Boost','Pedal','Speed','GPS Speed','Map','E85','FuelP Low','Elevation']);
+  out.forEach((r,k)=>{
+    r.id=k+1;r.t0=t[r.p?r.p[0]:r.a];r.stale=new Set;
+    if(!r.p||core.length<3)return;const slack=core.length>4?1:0;
+    // Longest stretch where the core engine channels hold the same value (one may move if all five are logged).
+    let best=[0,-1];for(let i=r.a;i<=r.b;){let j=i;while(j<r.b&&core.filter(c=>cols[c][j+1]===cols[c][i]).length>=core.length-slack)j++;if(j-i>best[1]-best[0])best=[i,j];i=j+1}
+    const [x,y]=best;let under=0;for(let i=x;i<=y;i++)if(ped[i]>=50)under++;
+    if(y-x<8||under<6||hi(rpm,x,y)-lo(rpm,x,y)<500)return;
+    r.old=[x,y];for(const c of L.names)if(!free.has(c)){let same=0;const m=cols[c][(x+y)>>1];for(let i=x;i<=y;i++)if(cols[c][i]===m||(isNaN(m)&&isNaN(cols[c][i])))same++;if(same>=(y-x+1)*.9)r.stale.add(c)}
+  });
+  return out;
+}
+const val=(r,c,i)=>{const a=L.cols[c];return !a||r.stale.has(c)&&i>=r.old[0]&&i<=r.old[1]?NaN:a[i]};
+const range=(r,c,a,b)=>{const o=[];for(let i=a;i<=b;i++){const v=val(r,c,i);if(!isNaN(v))o.push(v)}return o};
+const igns=()=>L.names.filter(c=>/^Ign_\d$/.test(c));
+
+function stats(r){
+  const s={},T=L.t,[a,b]=r.p||[r.a,r.b],f=c=>range(r,c,a,b),v0=c=>f(c)[0],v1=c=>f(c).at(-1);
+  // Only maps with a full boost target (not a small add-on figure) can be checked against it.
+  s.over=0;if(r.p)for(let i=a;i<=b;i++){const g=val(r,'Target',i),v=val(r,'Boost',i);if(g>=10&&v-g>s.over){s.over=v-g;s.overAt=i}}
+  s.map=median(range(r,'Map',r.a,r.b));s.dur=T[b]-T[a];
+  s.ped=median(f('Pedal'));s.spd=[v0('Speed'),Math.max(...f('Speed'))];s.rpm=[v0('RPM'),Math.max(...f('RPM'))];s.iat=[v0('IAT'),v1('IAT')];
+  const B=f('Boost');s.boost=B.length?Math.max(...B):NaN;
+  let e=b;while(e<r.b&&T[e+1]-T[b]<=.6)e++;s.after=r.p&&e>b?Math.max(...range(r,'Boost',b,e)):NaN;
+  if(r.p){
+    const on=[];for(let i=a;i<=b;i++)if(!(L.cols.Boost?.[i]<10))on.push(i);
+    s.afr=median(on.map(i=>val(r,'AFR',i)).filter(v=>!isNaN(v)));
+    s.cor=-1;for(const c of igns())for(const i of on){const v=val(r,c,i);if(v>s.cor){s.cor=v;s.corC=c}}if(s.cor<0)s.cor=NaN;
+    const V=L.cols.Speed||L.cols['GPS Speed'];
+    if(V){let i=a;while(i<=b&&V[i]<ui.from)i++;let j=i;while(j<=b&&V[j]<ui.to)j++;if(j<=b&&i<j&&(V[i]-ui.from<=1))s.split=T[j]-T[i]}
+    s.gap=0;for(let i=a+1;i<=b;i++)s.gap=Math.max(s.gap,T[i]-T[i-1]);if(s.gap<5*L.dt)s.gap=0;
+    // Best single sweep up the rev range, for the by-RPM view.
+    const R=L.cols.RPM;let p=a,top=R[a],best=[a,a,-1];for(let i=a;i<=b+1;i++){if(i>b||R[i]<top-150){if(top-R[p]>best[2])best=[p,i-1,top-R[p]];p=i;top=R[i]}else top=Math.max(top,R[i])}
+    s.sweep=best;
+  }
+  return s;
+}
+
+/* ---------- graph definitions ---------- */
+const PANELS=[
+ {id:'boost',name:'Boost',unit:'psi',ch:['Boost','Target'],h:260,zero:1,safe:1},
+ {id:'rpm',name:'Engine speed',unit:'rpm',ch:['RPM'],h:150},
+ {id:'pedal',name:'Pedal, throttle and wastegate',unit:'%',ch:['Pedal','Throttle','WGDC'],h:150,zero:1},
+ {id:'afr',name:'Air-fuel ratio',unit:'AFR',ch:['AFR'],h:150},
+ {id:'timing',name:'Ignition timing',unit:'degrees of advance',ch:['Timing'],h:150},
+ {id:'cor',name:'Timing corrections',unit:'degrees, by cylinder channel',ch:'ign',h:170,zero:1},
+ {id:'hpfp',name:'High-pressure fuel',unit:'× 100 psi',ch:['FuelP High'],h:140},
+ {id:'lpfp',name:'Low-pressure fuel',unit:'psi',ch:['FuelP Low'],h:140},
+ {id:'speed',name:'Road speed',unit:'mph',ch:['Speed','GPS Speed'],h:150},
+ {id:'iat',name:'Intake air temperature',unit:'°F',ch:['IAT'],h:140},
+ {id:'gear',name:'Gear',unit:'',ch:['GEAR'],h:120,step:1},
+ {id:'trims',name:'Fuel trims',unit:'25 = neutral',ch:['Fuel Trims','Fuel Trims2'],h:140},
+ {id:'temps',name:'Oil, water and gearbox',unit:'°F',ch:['Oil Temp','Water Temp','Trans Temp'],h:150},
+ {id:'load',name:'Load',unit:'',ch:['Load'],h:140}];
+const START=['boost','rpm','pedal','afr','timing','cor','hpfp'];
+const LABEL={Boost:'Boost',Target:'Target',RPM:'RPM',WGDC:'Wastegate duty'};
+const chans=p=>(p.ch==='ign'?igns():p.ch).filter(c=>L.names.includes(c));
+
+let L,ui=Object.assign({mode:'pull',axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
+const save=()=>store.set('ui',{...ui,from:undefined,to:undefined});
+const one=()=>sel.length===1, run=id=>L.runs[id-1];
+const n1=(v,d=1)=>isNaN(v)||!isFinite(v)?'–':v.toFixed(d), n0=v=>n1(v,0);
+
+function load(name,text,keep){
+  const N=parse(name,text,ui.unit);L=N;zoom=null;
+  if(!keep){ // widest speed range that most pulls cover
+    let best=0;const V=L.cols.Speed;ui.from=60;ui.to=80;
+    if(V)for(let f=0;f<200;f+=10)for(let g=f+20;g<=200;g+=10){const k=L.runs.filter(r=>r.p&&V[r.p[0]]<=f&&Math.max(...V.slice(r.p[0],r.p[1]+1))>=g).length;if(k*k*(g-f)>best){best=k*k*(g-f);ui.from=f;ui.to=g}}
+    const full=L.runs.filter(r=>r.p&&!r.stale.size&&stats(r).ped>=95),pick=full.at(-1)||L.runs.find(r=>r.p)||L.runs[0];sel=[];slot={};toggle(pick.id);
+    $('from').value=ui.from;$('to').value=ui.to;
+  }
+  all();
+}
+function toggle(id,solo){
+  if(solo){sel=[];slot={}}
+  if(sel.includes(id)&&!solo){if(sel.length>1){sel=sel.filter(x=>x!==id);delete slot[id]}}
+  else{ if(sel.length>=6)return $('err').textContent='Six runs is the most that stay readable on one graph. Untick one first.';
+    const used=Object.values(slot);let s=(id-1)%6;for(let k=0;used.includes(s)&&k<6;k++)s=k;slot[id]=s;sel=[...sel,id].sort((a,b)=>a-b)}
+  $('err').textContent='';
+}
+const hue=id=>`var(--s${slot[id]})`;
+
+/* ---------- page parts ---------- */
+function all(){L.runs.forEach(r=>S[r.id]=stats(r));head();overview();table();graphs();settings();if($('d-rows').open)rows()}
+function head(){
+  document.body.classList.remove('empty');$('openl').textContent='Open another log';
+  const p=L.runs.filter(r=>r.p).length,sec=L.recs.reduce((s,[a,b])=>s+L.t[b]-L.t[a],0);
+  $('sum').textContent=`${L.name}: ${L.runs.length} run${L.runs.length>1?'s':''}, ${p} with a pull, ${Math.round(sec)} seconds at about ${Math.round(1/L.dt)} samples a second`;
+  $('back').hidden=!window.JB4_LOG||L.name===window.JB4_LOG.name;
+  $('unitsays').textContent=`Now reading it as ${L.scale} second.`;$('unit').value=ui.unit;
+}
+function overview(){
+  const svg=$('over'),W=svg.clientWidth,H=svg.clientHeight,B=L.cols.Boost||L.cols.RPM,un=L.cols.Boost?'psi':'rpm';
+  const gap=W<600?5:9,x0=34,len=L.runs.map(r=>Math.max(L.t[r.b]-L.t[r.a],.5)),tot=len.reduce((a,b)=>a+b),k=(W-x0-gap*(len.length-1))/tot;
+  const top=Math.max(5,Math.ceil(Math.max(...B.filter(v=>!isNaN(v)))/10)*10),y=v=>H-26-(H-54)*Math.max(0,v)/top;
+  let x=x0,h='';
+  L.runs.forEach((r,i)=>{const w=len[i]*k,on=sel.includes(r.id),c=on?(one()?'var(--red)':hue(r.id)):'#8f9397';let d='';
+    for(let j=r.a;j<=r.b;j++)if(!isNaN(B[j]))d+=(d?'L':'M')+(x+(L.t[j]-L.t[r.a])*k).toFixed(1)+' '+y(B[j]).toFixed(1);
+    h+=`<g><title>Run ${r.id}</title><rect class="bed" x="${x}" y="0" width="${w}" height="${H-26}" rx="4" fill="${on?'#3f4247':'#26282b'}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>
+    <text x="${x+w/2}" y="${H-7}" text-anchor="middle" style="${on?'fill:#fff;font-weight:600':''}">${w>52?'Run '+r.id:r.id}</text><rect class="hit" data-id="${r.id}" x="${x-gap/2}" y="0" width="${w+gap}" height="${H}"/></g>`;x+=w+gap});
+  for(const v of[0,top/2,top])h+=`<text x="${x0-7}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  svg.innerHTML=h+`<text x="${x0-7}" y="14" text-anchor="end">${un}</text>`;
+}
+function table(){
+  const b=L.runs.map(r=>S[r.id].split).filter(v=>v>0),fast=Math.min(...b);
+  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, psi</th><th>Typical AFR</th><th>Largest timing correction</th><th>Intake air, °F</th><th>${ui.from}–${ui.to} mph</th></tr>`;
+  const ab=(p)=>isNaN(p[0]??NaN)?'–':`${n0(p[0])} to ${n0(p[1])}`;
+  $('runs').tBodies[0].innerHTML=L.runs.map(r=>{const s=S[r.id],on=sel.includes(r.id),m=isNaN(s.map)?'':'Map '+s.map;
+    return `<tr data-id="${r.id}" class="${on?'on':''}"><td class="l"><div class="name"><label><input type="checkbox" id="c${r.id}" aria-label="Compare run ${r.id}" ${on?'checked':''}></label>${on&&!one()?`<i class="k" style="background:${hue(r.id)}"></i>`:''}<button>Run ${r.id}</button><span class="none">${m}</span></div></td>
+    <td class="l">${r.p?`${n1(s.dur)} s${s.ped>=95?', full pedal':`, ${n0(s.ped)}% pedal`}`:'<span class="none">No pull</span>'}</td><td>${ab(s.spd)}</td><td>${ab(s.rpm)}</td>
+    <td>${n1(s.boost)}${s.after>s.boost+.5?`<small>${n1(s.after)} after lifting</small>`:''}</td><td>${n1(s.afr??NaN)}</td><td>${isNaN(s.cor??NaN)?'–':`${n1(s.cor)}°<small>${esc(s.corC)}</small>`}</td><td>${ab(s.iat)}</td><td>${s.split?`<span style="${s.split===fast&&b.length>1?'font-weight:700':''}">${n1(s.split)} s</span>`:'–'}</td></tr>`}).join('');
+}
+const WARN='<svg viewBox="0 0 18 18" aria-label="Warning"><path d="M9 1.5 17 16H1z" fill="#fbb315"/><path d="M9 6.5v4.2M9 12.6v1.4" stroke="#191919" stroke-width="1.8"/></svg>',INFO='<svg viewBox="0 0 18 18" aria-label="Note"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 8v5M9 4.8v1.6" stroke="currentColor" stroke-width="1.8"/></svg>';
+const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety')?.[1])||0;
+function notes(){
+  const o=[],lim=safety();
+  for(const id of sel){const r=run(id),s=S[id];
+    const pk=Math.max(s.boost,isNaN(s.after)?-1:s.after);if(r.p&&lim&&pk>lim)o.push([1,`Run ${id} reached ${n1(pk)} psi${s.boost<=lim||s.after>s.boost?' just after lifting off':''}. The BoostSafety setting in this log is ${n0(lim)} psi.`]);
+    if(s.over>3){const i=s.overAt,w=val(r,'WGDC',i);o.push([1,`Run ${id} went ${n1(s.over)} psi over its boost target: ${n1(val(r,'Boost',i))} against ${n1(val(r,'Target',i))} at ${n1(L.t[i]-r.t0)} s${isNaN(w)?'':`, with wastegate duty at ${n0(w)}%`}.`])}
+    if(r.stale.size)o.push([1,`Run ${id}: ${r.stale.size} channels held one value while the engine revved through the pull, including throttle, AFR, timing, load and fuel pressure. They were not updating, so they are left out here. RPM, boost, pedal and speed are live.`]);
+    if(s.gap)o.push([0,`Run ${id} has a ${n1(s.gap)} second hole in the data during the pull.`]);
+    if(!r.p)o.push([0,`Run ${id} has no pull. The whole recording is shown.`])}
+  if(ui.axis==='rpm'&&sel.some(id=>run(id).p))o.push([0,'By RPM shows the longest climb through the revs in each pull, without the shifts.']);
+  $('notes').innerHTML=o.map(([w,t])=>`<li>${w?WARN:INFO}<span>${esc(t)}</span></li>`).join('');
+}
+
+/* ---------- graphs ---------- */
+function xs(r){ // sample indexes and x positions for the current axis
+  if(ui.axis==='rpm'){if(!r.p)return[[],[]];const [a,b]=S[r.id].sweep,i=[];for(let k=a;k<=b;k++)i.push(k);return[i,i.map(k=>L.cols.RPM[k])]}
+  const i=[];for(let k=r.a;k<=r.b;k++)i.push(k);return[i,i.map(k=>L.t[k]-r.t0)];
+}
+function domain(){
+  if(zoom)return zoom;
+  const R=sel.map(run);
+  if(ui.axis==='rpm'){const v=R.flatMap(r=>xs(r)[1]);return v.length?[Math.floor(Math.min(...v)/250)*250,Math.ceil(Math.max(...v)/250)*250]:[0,1]}
+  if(ui.mode==='pull'&&R.some(r=>r.p))return[-.5,Math.max(...R.map(r=>r.p?S[r.id].dur:0))+1];
+  return[Math.min(...R.map(r=>L.t[r.a]-r.t0)),Math.max(...R.map(r=>L.t[r.b]-r.t0))];
+}
+function ticks(a,b,n){const st=(b-a)/n,p=10**Math.floor(Math.log10(st)),s=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=st),o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-6;v+=s)o.push(+v.toFixed(6));return o}
+const panels=()=>[...PANELS.filter(p=>ui.show.includes(p.id)&&!(p.id==='rpm'&&ui.axis==='rpm')),...ui.extra.filter(c=>L.names.includes(c)).map(c=>({id:'x-'+c,name:c,unit:'as logged',ch:[c],h:140}))].filter(p=>chans(p).length);
+function series(p){
+  if(one()){const r=run(sel[0]),[i,x]=xs(r);return chans(p).map((c,k)=>({key:p.id+'|'+c,name:LABEL[c]||c,color:`var(--s${k%6})`,i,x,y:i.map(j=>val(r,c,j)),stale:r.stale.has(c)&&r.old[1]-r.old[0]>(r.b-r.a)*.8}))}
+  return sel.map(id=>{const r=run(id),[i,x]=xs(r),c=chans(p);return{key:p.id+'|run'+id,name:'Run '+id,color:hue(id),i,x,y:i.map(j=>p.ch==='ign'?Math.max(...c.map(k=>val(r,k,j))):val(r,c[0],j)),stale:r.stale.has(c[0])}});
+}
+function graphs(){
+  notes();
+  const P=panels(),none=ui.axis==='rpm'&&!sel.some(id=>run(id).p);
+  $('h-graph').textContent=one()?`Run ${sel[0]} graphs`:`Runs ${sel.slice(0,-1).join(', ')} and ${sel.at(-1)} compared`;
+  for(const [g,v] of[['mode',ui.mode],['axis',ui.axis]])$(g).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('mode').style.display=ui.axis==='rpm'?'none':'';$('reset').hidden=!zoom;
+  const known=new Set(PANELS.flatMap(p=>chans(p))),rest=L.names.filter(c=>!known.has(c));
+  $('chips').innerHTML=PANELS.filter(p=>chans(p).length).map(p=>`<button data-p="${p.id}" aria-pressed="${ui.show.includes(p.id)}">${p.name}</button>`).join('')+ui.extra.filter(c=>rest.includes(c)).map(c=>`<button data-x="${esc(c)}" aria-pressed="true">${esc(c)}</button>`).join('')
+    +(rest.length?`<select id="more" aria-label="Add another channel"><option value="">More channels…</option>${rest.filter(c=>!ui.extra.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}</select>`:'');
+  drawn=[];$('graphs').innerHTML='';
+  if(none){$('graphs').innerHTML='<p class="gone">There is no pull in this run to plot against RPM. Switch to By time, or pick another run.</p>';return}
+  for(const p of P){
+    const f=document.createElement('figure'),all=series(p),live=all.filter(s=>!s.stale),cmp=!one(),c=chans(p);
+    const what=cmp&&p.ch==='ign'?'largest of all cylinder channels':cmp&&c.length>1?esc(LABEL[c[0]]||c[0])+' only':'';
+    f.innerHTML=`<figcaption><b>${esc(p.name)}</b><span>${[p.unit,what].filter(Boolean).join(', ')}</span>${live.length>1||cmp||c.length>1?live.map(s=>`<button class="key" data-k="${esc(s.key)}" aria-pressed="${!ui.hide.includes(s.key)}"><i class="k" style="background:${s.color}"></i>${esc(s.name)}<output></output></button>`).join(''):`<span class="key" data-k="${esc(live[0]?.key||'')}"><output></output></span>`}</figcaption>`
+      +(live.length?'<svg tabindex="0" role="img"></svg>':`<p class="gone">Not updating in ${one()?'this run':'these runs'}.</p>`);
+    $('graphs').append(f);
+    if(live.length){const o={p,f,svg:f.querySelector('svg'),s:live};o.svg.setAttribute('aria-label',p.name+' graph. Left and right arrow keys move the reading.');draw(o);drawn.push(o)}
+  }
+}
+const ML=44,MR=14,MT=16,MB=24;
+function draw(o){
+  const {p,svg}=o,W=svg.clientWidth||600,H=p.h,[x0,x1]=domain(),S1=o.s.filter(s=>!ui.hide.includes(s.key));
+  svg.style.height=H+'px';
+  let lo=Infinity,hi=-Infinity;for(const s of S1)s.y.forEach((v,k)=>{if(!isNaN(v)&&s.x[k]>=x0&&s.x[k]<=x1){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
+  if(lo>hi){lo=0;hi=1}
+  const lim=p.safe?safety():0;if(lim&&hi>lim*.8)hi=Math.max(hi,lim);
+  if(p.zero)lo=Math.min(0,lo);if(hi-lo<2){hi+=1;if(!p.zero)lo-=1}
+  const pad=(hi-lo)*.06;hi+=pad;if(!p.zero)lo-=pad;
+  const X=o.X=v=>ML+(v-x0)/(x1-x0)*(W-ML-MR),Y=o.Y=v=>H-MB-(v-lo)/(hi-lo)*(H-MB-MT);
+  let h=`<defs><clipPath id="cl-${esc(p.id)}"><rect x="${ML}" y="0" width="${W-ML-MR}" height="${H-MB+2}"/></clipPath></defs>`;
+  for(const v of ticks(lo,hi,H>200?5:4))if(!(p.step&&v%1))h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${ML-8}" y="${Y(v)+4}" text-anchor="end">${v>=1000?v.toLocaleString('en-US'):v}</text>`;
+  const xt=ticks(x0,x1,W<600?4:8);xt.forEach((v,k)=>{if(X(v)<W-MR-10||k<xt.length-1)h+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${ui.axis==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
+  if(ui.axis==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${MT}" y2="${H-MB}" stroke="var(--axis)"/>`;
+  if(lim&&lim<=hi)h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--act)" stroke-width="1.5"/><text class="strong" x="${ML+6}" y="${Y(lim)-5}">BoostSafety ${lim}</text>`;
+  h+=`<g clip-path="url(#cl-${esc(p.id)})">`;
+  for(const s of S1){let d='',up=1,lone='';s.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
+      if(k&&L.t[s.i[k]]-L.t[s.i[k-1]]>5*L.dt)up=1;
+      if(p.step&&!up)d+='H'+X(s.x[k]).toFixed(1);d+=(up?'M':'L')+X(s.x[k]).toFixed(1)+' '+Y(v).toFixed(1);up=0});
+    h+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`}
+  h+='</g>';
+  // Label the highest point of the main line.
+  if(one()&&p.safe&&S1[0]){const s=S1[0];let m=-1;s.y.forEach((v,k)=>{if(s.x[k]>=x0&&s.x[k]<=x1&&(m<0||v>s.y[m]))m=k});if(m>=0){const px=X(s.x[m]);h+=`<circle cx="${px}" cy="${Y(s.y[m])}" r="4.5" fill="${s.color}" stroke="var(--bg)" stroke-width="2"/><text class="strong" x="${px}" y="${Y(s.y[m])+21}" text-anchor="${px>W-40?'end':'middle'}">${n1(s.y[m])}</text>`}}
+  svg.innerHTML=h+`<rect class="box" y="${MT}" height="${H-MB-MT}" fill="var(--ink)" opacity=".12" width="0"/><g class="cur" style="display:none"><line y1="${MT}" y2="${H-MB}" stroke="var(--ink)"/><text class="strong" y="12"></text>${S1.map(s=>`<circle r="4.5" fill="${s.color}" stroke="var(--bg)" stroke-width="2"/>`).join('')}</g>`;
+  o.live=S1;o.W=W;o.inv=px=>x0+(px-ML)/(W-ML-MR)*(x1-x0);
+}
+function near(s,x){let b=-1,d=Infinity;for(let k=0;k<s.x.length;k++){const e=Math.abs(s.x[k]-x);if(e<d){d=e;b=k}}return d<=(ui.axis==='rpm'?150:Math.max(3*L.dt,.02))?b:-1}
+let cur=null;
+function cursor(x){
+  cur=x;for(const o of drawn){
+    const g=o.svg.querySelector('.cur'),[x0,x1]=domain(),on=x!=null&&x>=x0&&x<=x1;g.style.display=on?'':'none';
+    const dots=g.querySelectorAll('circle'),t=g.querySelector('text');
+    if(on){const px=o.X(x);g.querySelector('line').setAttribute('x1',px);g.querySelector('line').setAttribute('x2',px);t.setAttribute('x',px);t.setAttribute('text-anchor',px>o.W-60?'end':px<80?'start':'middle');t.textContent=ui.axis==='rpm'?Math.round(x).toLocaleString('en-US')+' rpm':n1(x,2)+' s'}
+    o.f.querySelectorAll('output').forEach(e=>e.textContent='');
+    if(on)o.live.forEach((s,k)=>{const j=near(s,x),v=j<0?NaN:s.y[j],ok=!isNaN(v);dots[k].style.display=ok?'':'none';if(ok){dots[k].setAttribute('cx',o.X(s.x[j]));dots[k].setAttribute('cy',o.Y(v))}
+      const e=[...o.f.querySelectorAll('.key')].find(b=>b.dataset.k===s.key)?.querySelector('output');if(e)e.textContent=ok?(v%1||/^(Boost|Target|AFR|Timing|Ign)/.test(s.key.split('|')[1])?n1(v):v.toLocaleString('en-US')):'–'})}
+}
+const G=$('graphs'),at=e=>{const v=e.target.closest?.('figure svg');return v&&drawn.find(o=>o.svg===v)},snap=x=>{const s=drawn[0]?.s[0];if(!s||!one())return x;const j=near(s,x);return j<0?x:s.x[j]};
+let drag=null;
+G.addEventListener('pointerdown',e=>{const o=at(e);if(!o)return;const px=e.clientX-o.svg.getBoundingClientRect().left;if(e.pointerType==='touch')return cursor(snap(o.inv(px)));if(e.button)return;drag={o,px};o.svg.setPointerCapture(e.pointerId)});
+G.addEventListener('pointermove',e=>{const o=drag?.o||at(e);if(!o)return;const px=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left));cursor(snap(o.inv(px)));
+  if(drag){const b=o.svg.querySelector('.box'),a=Math.max(ML,drag.px);b.setAttribute('x',Math.min(a,px));b.setAttribute('width',Math.abs(px-a))}});
+G.addEventListener('pointerup',e=>{if(!drag)return;const {o,px}=drag;drag=null;const q=Math.min(o.W-MR,Math.max(ML,e.clientX-o.svg.getBoundingClientRect().left)),a=Math.max(ML,px);if(Math.abs(q-a)>8){zoom=[o.inv(Math.min(a,q)),o.inv(Math.max(a,q))];redraw()}else o.svg.querySelector('.box').setAttribute('width',0)});
+G.addEventListener('pointercancel',()=>drag=null);
+G.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&!drag)cursor(null)});
+G.addEventListener('dblclick',e=>{if(at(e)&&zoom){zoom=null;redraw()}});
+G.addEventListener('keydown',e=>{const o=at(e);if(!o)return;const s=o.s[0],[x0,x1]=domain();
+  if(e.key==='Escape'){zoom=null;redraw();return}
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();
+  let j=cur==null?s.x.findIndex(x=>x>=x0):near(s,cur)+(e.key==='ArrowRight'?1:-1);if(j>=0&&j<s.x.length&&s.x[j]>=x0&&s.x[j]<=x1)cursor(s.x[j])});
+G.addEventListener('click',e=>{const k=e.target.closest('button.key')?.dataset.k;if(!k)return;ui.hide=ui.hide.includes(k)?ui.hide.filter(x=>x!==k):[...ui.hide,k];save();const b=e.target.closest('button.key');b.setAttribute('aria-pressed',!ui.hide.includes(k));draw(drawn.find(o=>o.f.contains(b)));cursor(null)});
+function redraw(){$('reset').hidden=!zoom;drawn.forEach(draw);cursor(null)}
+
+/* ---------- raw values and settings ---------- */
+function rows(){
+  const r=run(sel[0]);$('rowsof').textContent=`Run ${r.id}, ${r.b-r.a+1} rows. ${r.stale.size?'Struck-out values were not updating.':''}`;
+  let h='<table><thead><tr><th>Time, s</th>'+L.names.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>';
+  const end=Math.min(r.b,r.a+599);for(let i=r.a;i<=end;i++)h+=`<tr><td>${n1(L.t[i]-r.t0,2)}</td>`+L.names.map(c=>{const v=L.cols[c][i],old=r.stale.has(c)&&i>=r.old[0]&&i<=r.old[1];return `<td${old?' class="old"':''}>${isNaN(v)?'–':v}</td>`}).join('')+'</tr>';
+  $('rows').innerHTML=h+'</tbody></table>'+(end<r.b?`<p class="gone">Showing the first 600 rows. Copy as CSV gives all ${r.b-r.a+1}.</p>`:'');
+}
+function settings(){
+  const skip=/^(vin|.*mac_?address)$/i,G={},o=[];
+  for(const [k,v] of L.meta){if(skip.test(k)||v==='')continue;const m=k.match(/^(\w+?)_(\d\d)$/);if(m)(G[m[1]]??=[]).push([m[2]+'00',v]);else o.push([k.replace(/_/g,' '),v])}
+  $('meta').innerHTML=o.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
+   +Object.entries(G).map(([k,a])=>`<div class="w"><dt>${esc(k)} by RPM</dt><dd>${a.every(x=>x[1]===a[0][1])?`${esc(a[0][1])} from ${a[0][0]} to ${a.at(-1)[0]}`:a.map(x=>`${x[0]}: ${esc(x[1])}`).join(', ')}</dd></div>`).join('')||'<div><dt>None found</dt></div>';
+}
+
+/* ---------- controls ---------- */
+const change=()=>{zoom=null;overview();table();graphs();if($('d-rows').open)rows()};
+$('over').addEventListener('click',e=>{const id=+e.target.dataset?.id;if(id){toggle(id,!(e.ctrlKey||e.metaKey||e.shiftKey));change()}});
+$('runs').addEventListener('click',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;const id=+tr.dataset.id;
+  if(e.target.closest('label')){if(e.target.tagName!=='INPUT')return;toggle(id);change();$('c'+id).focus()}else{toggle(id,true);change()}});
+$('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui.mode=v;zoom=null;save();graphs()}};
+$('axis').onclick=e=>{const v=e.target.dataset.v;if(v){ui.axis=v;zoom=null;save();graphs()}};
+$('reset').onclick=()=>{zoom=null;redraw()};
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;if(p)ui.show=ui.show.includes(p)?ui.show.filter(x=>x!==p):[...ui.show,p];else ui.extra=ui.extra.filter(c=>c!==b.dataset.x);save();graphs()});
+$('chips').addEventListener('change',e=>{if(e.target.value){ui.extra=[...ui.extra,e.target.value];save();graphs()}});
+for(const k of['from','to'])$(k).addEventListener('input',()=>{const a=+$('from').value,b=+$('to').value;if(b>a&&a>=0){ui.from=a;ui.to=b;L.runs.forEach(r=>S[r.id]=stats(r));table()}});
+$('unit').onchange=e=>{ui.unit=e.target.value;save();reopen(true)};
+$('d-rows').addEventListener('toggle',e=>{if(e.target.open)rows()});
+$('copy').onclick=async()=>{const r=run(sel[0]),o=['time_s,'+L.names.join(',')];for(let i=r.a;i<=r.b;i++)o.push([n1(L.t[i]-r.t0,2),...L.names.map(c=>isNaN(L.cols[c][i])?'':L.cols[c][i])].join(','));
+  let m='Copied';try{await navigator.clipboard.writeText(o.join('\n'))}catch{m='Copy was blocked by the browser'}$('copy').textContent=m;setTimeout(()=>$('copy').textContent='Copy as CSV',1800)};
+
+let now=null;
+function reopen(keep){load(now.name,now.text,keep)}
+function open(name,text,keepIt){try{load(name,text);now={name,text};$('err').textContent='';if(keepIt)store.set('log',now)}catch(e){$('err').textContent=`Could not open ${name}. ${e.message}`}}
+const take=async f=>{if(f)open(f.name,await f.text(),true)};
+$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+$('back').onclick=()=>{store.del('log');open(window.JB4_LOG.name,window.JB4_LOG.text)};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');take(e.dataTransfer.files[0])});
+
+const kept=store.get('log');
+if(kept?.text)open(kept.name,kept.text);
+if(!L&&window.JB4_LOG)open(window.JB4_LOG.name,window.JB4_LOG.text);
+if(!L){document.body.classList.add('empty');$('openl').textContent='Open a log';$('sum').textContent='Open a JB4 CSV log, or drop one anywhere on this page. It is read in your browser and not uploaded.'}
+let w0=innerWidth;const ro=new ResizeObserver(()=>{if(L&&innerWidth!==w0){w0=innerWidth;overview();redraw()}});ro.observe(document.body);
+document.fonts?.ready.then(()=>L&&overview());
+}
+</script>
+</body>
+</html>
