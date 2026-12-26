@@ -6,94 +6,100 @@
 <title>JB4 log viewer</title>
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#fff,#1a1a1a);--chrome:light-dark(#ececec,#2a2a2a);--field:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#dcdcdc);--dim:light-dark(#555,#a2a2a2);
---line:light-dark(#b4b4b4,#484848);--grid:light-dark(#e3e3e3,#2f2f2f);--pick:light-dark(#cfe3f7,#1f3d5a);--act:light-dark(#0a5ea8,#6db3f2);--warn:light-dark(#a33b00,#ffb169);
---s0:light-dark(#c8102e,#ef4458);--s1:light-dark(#0066cc,#4a90e2);--s2:light-dark(#0a9a4a,#26a457);--s3:light-dark(#7a3db8,#9d74dc);--s4:light-dark(#7a5c00,#94780f);--s5:light-dark(#d6249f,#dd55b0);--s6:light-dark(#d98200,#cf8716);--s7:light-dark(#008fa8,#1898ae);--ctl:26px}
+--page:light-dark(#f3f4f6,#0f1113);--bg:light-dark(#fff,#17191c);--soft:light-dark(#f4f5f7,#1e2125);--chrome:light-dark(#eceef1,#24282d);--field:light-dark(#fff,#1e2125);--up:light-dark(#fff,#3a4048);
+--ink:light-dark(#14171b,#e9ebee);--dim:light-dark(#59616b,#9ba3ad);--line:light-dark(#dcdfe4,#2d3137);--grid:light-dark(#eaecef,#25292e);--pick:light-dark(#e7f0fd,#1a2b42);--act:light-dark(#1763d6,#6ba8ff);--fill:light-dark(#1763d6,#3478e5);--warn:light-dark(#a33b00,#ffb169);
+--s0:light-dark(#c8102e,#ef4458);--s1:light-dark(#0066cc,#4a90e2);--s2:light-dark(#0a9a4a,#26a457);--s3:light-dark(#7a3db8,#9d74dc);--s4:light-dark(#7a5c00,#94780f);--s5:light-dark(#d6249f,#dd55b0);--s6:light-dark(#d98200,#cf8716);--s7:light-dark(#008fa8,#1898ae);--ctl:32px;--gap:12px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media(pointer:coarse){:root{--ctl:40px}}
 *{box-sizing:border-box;min-width:0}html{overflow-y:scroll}
-body{margin:0;background:var(--chrome);color:var(--ink);font:13px/1.4 "Segoe UI",Tahoma,Verdana,Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2,p,ul,dl{margin:0;padding:0}
 button,select,input,.btn{font:inherit;color:inherit}
-button,select,.btn{height:var(--ctl);border:1px solid var(--line);background:var(--field);border-radius:2px;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap}
-select{display:inline-block;padding:0 4px}
-button:hover,.btn:hover,select:hover{border-color:var(--act)}
-button[aria-pressed=true]{background:var(--pick);border-color:var(--act);position:relative}
-:focus-visible{outline:2px solid var(--act);outline-offset:1px}
-input[type=checkbox]{accent-color:var(--act);margin:0;width:14px;height:14px;flex:none}
-input[type=number]{width:52px;height:22px;border:1px solid var(--line);background:var(--field);border-radius:2px;padding:0 4px}
-input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input[type=file]:focus-visible+.btn{outline:2px solid var(--act)}
+button,select,.btn{height:var(--ctl);border:1px solid var(--line);background-color:var(--field);border-radius:7px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;font-weight:500;transition:background-color .12s,border-color .12s}
+select{display:inline-block;appearance:none;padding:0 28px 0 10px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-size:5px 5px;background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-repeat:no-repeat}
+button:hover,select:hover{background-color:var(--chrome)}
+.btn{background:var(--ink);border-color:var(--ink);color:var(--bg)}.btn:hover{opacity:.86}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+input[type=checkbox]{appearance:none;margin:0;width:16px;height:16px;flex:none;border:1.5px solid light-dark(#aeb5be,#59616b);border-radius:5px;background:var(--field) center/12px no-repeat;cursor:pointer}
+input[type=checkbox]:checked{border-color:var(--c,var(--fill));background-color:var(--c,var(--fill));background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.7 9.6 3.6' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+input[type=number]{width:62px;height:28px;border:1px solid var(--line);background:var(--field);border-radius:7px;padding:0 4px 0 8px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input[type=file]:focus-visible+.btn{outline:2px solid var(--act);outline-offset:2px}
 [hidden]{display:none!important}
 
-#bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
-#bar h1{font-size:14px;font-weight:600}#bar #sum{color:var(--dim);flex:1 1 240px;overflow-wrap:anywhere}
-#bar .opts{display:flex;flex-wrap:wrap;gap:6px 12px}#bar .opts label{display:flex;align-items:center;gap:5px}
-#err{background:#a3180d;color:#fff;padding:6px 10px}#err:empty{display:none}
-#start{display:none;margin:8px;border:1px dashed var(--line);background:var(--bg);padding:60px 20px;text-align:center}
-#start p{margin-bottom:12px}.empty #start{display:block}.empty main,.empty .opts{display:none}
+#bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#bar h1{font-size:16px;font-weight:650;letter-spacing:-.01em}#bar #sum{color:var(--dim);flex:1 1 260px;overflow-wrap:anywhere}
+#bar .opts{display:flex;flex-wrap:wrap;gap:8px 14px}#bar .opts label{display:flex;align-items:center;gap:7px;color:var(--dim)}#bar .opts select{color:var(--ink)}
+#err{background:#b3261e;color:#fff;padding:10px 16px}#err:empty{display:none}
+#start{display:none;margin:16px;border:1.5px dashed light-dark(#c3c9d1,#3d434b);border-radius:12px;background:var(--bg);padding:88px 20px;text-align:center}
+#start p{margin-bottom:16px;font-size:16px}.empty #start{display:block}.empty main,.empty .opts{display:none}
 
-main{padding:6px 8px 10px;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
-.panel{border:1px solid var(--line);background:var(--bg)}
-.cap{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;background:var(--chrome);border-bottom:1px solid var(--line);padding:3px 8px;min-height:28px}
-.cap h2{font-size:13px;font-weight:600}
-#over{display:block;width:100%;height:92px}
+main{padding:var(--gap) 16px;display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.panel,details{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:clip}
+.cap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:9px 14px;min-height:48px}
+.cap h2{font-size:15px;font-weight:650;letter-spacing:-.005em}.cap>span{color:var(--dim)}.cap input{color:var(--ink)}
+.panel:has(>#over){padding:10px 12px 4px 6px}
+#over{display:block;width:100%;height:108px}
 svg text{fill:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 #over .hit{cursor:pointer;fill:transparent}#over g:hover .bed{stroke:var(--act)}
-#sumrow{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+#sumrow{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 @media(min-width:1180px){#sumrow{grid-template-columns:minmax(0,max-content) minmax(260px,1fr)}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th{font-weight:600;text-align:right;padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{text-align:right;padding:0 8px;height:24px;border-bottom:1px solid var(--grid);white-space:nowrap}
-th+th,td+td{border-left:1px solid var(--grid)}
-th.l,td.l{text-align:left}
-#runs tbody tr{cursor:pointer}#runs tbody tr:hover{background:var(--chrome)}#runs tbody tr.on{background:var(--pick)}
+th{font-weight:500;font-size:13px;color:var(--dim);text-align:right;padding:4px 11px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:0 11px;height:31px;border-bottom:1px solid var(--grid);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+th.l,td.l{text-align:left}th:first-child,td:first-child{padding-left:14px}
+#runs tbody tr{cursor:pointer}#runs tbody tr:hover{background:var(--soft)}#runs tbody tr.on{background:var(--pick)}
 #runs small{font-size:12px;color:var(--dim);margin-left:5px}
-#runs .name{display:flex;align-items:center;gap:6px}
-#runs .name label{display:grid;place-items:center;width:20px;height:24px;cursor:pointer}
-#runs .name button{border:0;background:none;padding:0;height:24px}
-i.k{display:inline-block;width:14px;height:3px;flex:none}
+#runs .name{display:flex;align-items:center;gap:8px}
+#runs .name label{display:grid;place-items:center;width:20px;height:31px;cursor:pointer}
+#runs .name button{border:0;background:none;padding:0;height:31px;font-weight:600}
+i.k{display:inline-block;width:14px;height:3px;border-radius:2px;flex:none}
 .none{color:var(--dim)}
-#notes{list-style:none;padding:4px 8px}#notes li{padding:2px 0 2px 62px;text-indent:-62px}#notes b{display:inline-block;width:62px;text-indent:0;font-weight:600}#notes b.w{color:var(--warn)}
+#notes{list-style:none;padding:0 14px 10px}#notes li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--grid)}
+#notes b{align-self:start;font-size:12px;font-weight:600;line-height:20px;padding:0 7px;border-radius:5px;background:var(--chrome);color:var(--dim)}#notes b.w{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
 #notes:empty::after{content:"Nothing to report for this selection.";color:var(--dim)}
 
-.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{margin-left:0}
-.tools{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
-#work{display:grid;grid-template-columns:236px minmax(0,1fr)}
-#side{border-right:1px solid var(--line);padding:4px 0}
-#graphs{padding:2px 6px 6px}
-.item{display:grid;grid-template-columns:14px 1fr;gap:7px;align-items:center;padding:0 8px;min-height:23px;cursor:pointer}
-.item.ch{grid-template-columns:14px 22px 1fr auto}
-.item:hover{background:var(--chrome)}.item svg{width:22px;height:6px;display:block}.item small{color:var(--dim);font-size:12px}
-.item output{font-weight:600;font-variant-numeric:tabular-nums}.item:has(input:not(:checked)){color:var(--dim)}.item:has(input:not(:checked)) svg{opacity:.35}
-.sets{display:flex;gap:4px;padding:2px 8px 6px}.sets button{height:calc(var(--ctl) - 4px);padding:0 7px}
-#more{margin:6px 8px;width:calc(100% - 16px)}
-@media(pointer:coarse){.item{min-height:36px}.item input,#runs input{width:18px;height:18px}td,#runs .name label,#runs .name button{height:36px}input[type=number]{height:34px;font-size:16px}}
+.seg{display:flex;background:var(--chrome);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:6px;height:calc(var(--ctl) - 6px);padding:0 11px;color:var(--dim)}.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--up);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+#work{display:grid;grid-template-columns:248px minmax(0,1fr);border-top:1px solid var(--line)}
+#side{border-right:1px solid var(--line);padding:8px 6px}
+#graphs{padding:6px 10px 10px}
+.item{display:grid;grid-template-columns:16px 1fr;gap:9px;align-items:center;padding:0 8px;min-height:27px;border-radius:6px;cursor:pointer}
+.item.ch{grid-template-columns:16px 20px 1fr auto}
+.item:hover{background:var(--soft)}.item svg{width:20px;height:6px;display:block}.item small{color:var(--dim);font-size:12px}
+.item output{font-weight:600;font-variant-numeric:tabular-nums}.item:has(input:not(:checked)){color:var(--dim)}.item:has(input:not(:checked)) svg{opacity:.4}
+.sets{display:flex;gap:6px;padding:0 8px 8px}.sets button{height:calc(var(--ctl) - 4px);padding:0 10px}
+#more{margin:8px 8px 4px;width:calc(100% - 16px)}
+@media(pointer:coarse){.item{min-height:38px}.item input,#runs input{width:20px;height:20px}td,#runs .name label,#runs .name button{height:40px}input[type=number]{height:36px;font-size:16px}}
 figure{margin:0}
-figcaption,.scale{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;min-height:22px;padding-top:4px}
+figcaption,.scale{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;min-height:24px;padding-top:6px}
 figcaption b,.scale b{font-weight:600}figcaption>span,.scale{color:var(--dim)}.scale b{color:var(--ink)}
-.key{border:0!important;background:none!important;color:var(--ink)!important;height:20px;padding:0;gap:5px}
+.key{border:0!important;background:none!important;color:var(--ink)!important;height:22px;padding:0;gap:6px;font-weight:400}
 .key[aria-pressed=false]{opacity:.45;text-decoration:line-through}
 .key output{font-weight:600;font-variant-numeric:tabular-nums;min-width:3em;text-align:left}
 #graphs svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
-#graphs #nav{height:44px;margin-top:4px;touch-action:none;cursor:grab}
+#graphs #nav{height:44px;margin-top:6px;touch-action:none;cursor:grab}
 svg text.strong{fill:var(--ink);font-weight:600}
 .gone{color:var(--dim);padding:6px 0 8px 44px}
-#hint{color:var(--dim);padding:3px 8px;border-top:1px solid var(--line);background:var(--chrome)}
+#hint{color:var(--dim);font-size:13px;padding:9px 14px;border-top:1px solid var(--line)}
 
-details{border:1px solid var(--line);background:var(--bg)}
-#tip{position:fixed;left:0;top:0;z-index:5;pointer-events:none;background:var(--field);color:var(--ink);border:1px solid var(--dim);padding:5px 8px 6px;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,.25);max-width:calc(100vw - 16px)}#tip[hidden]{display:none}#tip b{display:block;margin-bottom:3px}#tip .rows{display:grid;grid-auto-flow:column;gap:1px 16px}#tip .rows div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px;align-items:center;line-height:17px;white-space:nowrap}#tip svg{width:18px;height:6px;display:block}#tip span{overflow:hidden;text-overflow:ellipsis}#tip strong{text-align:right;font-variant-numeric:tabular-nums}#tip small{color:var(--dim);font-weight:400}
-summary{cursor:pointer;font-weight:600;padding:5px 8px;background:var(--chrome)}
-details[open]>summary{border-bottom:1px solid var(--line)}
-details>.tools{padding:6px 8px}details ul{padding:4px 8px 8px 26px;max-width:100ch}
+#tip{position:fixed;left:0;top:0;z-index:5;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 11px 9px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2),0 1px 3px rgba(0,0,0,.12);max-width:calc(100vw - 16px)}#tip b{display:block;margin-bottom:4px;font-weight:650}#tip .rows{display:grid;grid-auto-flow:column;gap:1px 18px}#tip .rows div{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:7px;align-items:center;line-height:18px;white-space:nowrap}#tip svg{width:16px;height:6px;display:block}#tip span{overflow:hidden;text-overflow:ellipsis}#tip strong{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}#tip small{color:var(--dim);font-weight:400}
+summary{cursor:pointer;font-weight:600;padding:11px 14px;list-style:none;display:flex;align-items:center;gap:10px}summary::-webkit-details-marker{display:none}summary:hover{background:var(--soft)}
+summary::before{content:"";width:6px;height:6px;border:solid var(--dim);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .12s;margin-left:2px}details[open]>summary::before{transform:rotate(45deg)}
+summary:focus-visible{outline-offset:-3px;border-radius:12px}
+details>.tools{padding:4px 14px 10px}details ul{padding:0 14px 12px 32px;max-width:100ch}details li{padding:2px 0}
 #rows{max-height:420px;overflow:auto;border-top:1px solid var(--line)}
-#rows th{position:sticky;top:0;background:var(--chrome)}#rows td{height:20px;font-size:12px}#rows td.old{color:var(--dim);text-decoration:line-through}
-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:0 24px;padding:4px 8px 8px}
-dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--grid);padding:2px 0}dl .w{grid-column:1/-1}
+#rows th{position:sticky;top:0;background:var(--soft);padding-top:7px}#rows td{height:24px;font-size:13px}#rows td.old{color:var(--dim);text-decoration:line-through}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:0 28px;padding:0 14px 12px}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--grid);padding:5px 0}dl .w{grid-column:1/-1}
 dt{color:var(--dim)}dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-footer{padding:0 8px 12px;color:var(--dim)}footer>p{padding:2px 0 6px}footer details{color:var(--ink)}#legal h3{font-size:13px;margin:0;padding:8px 8px 0}#legal .tools{padding:0 8px 8px}a{color:var(--act)}
+footer{padding:0 16px 20px;color:var(--dim)}footer>p{padding:2px 2px 10px;font-size:13px}footer details{color:var(--ink)}#legal h3{font-size:14px;font-weight:650;margin:0;padding:4px 14px 4px}#legal .tools{padding:0 14px 14px}a{color:var(--act)}
 body.drop{outline:3px solid var(--act);outline-offset:-3px}
-@media(max-width:760px){#work{grid-template-columns:minmax(0,1fr)}#side{order:2;border-right:0;border-top:1px solid var(--line)}#side .list{display:grid;grid-template-columns:1fr 1fr}.item.ch{grid-template-columns:18px 16px 1fr auto;gap:5px;padding:0 6px}.item svg{width:16px}}
+@media(max-width:760px){:root{--gap:10px}#bar,main,footer{padding-left:10px;padding-right:10px}#bar .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.empty #bar .opts{display:none}#bar .opts label{flex-direction:column;align-items:stretch;gap:3px;font-size:13px}#bar .opts select{font-size:16px}#work{grid-template-columns:minmax(0,1fr)}#side{order:2;border-right:0;border-top:1px solid var(--line)}#side .list{display:grid;grid-template-columns:1fr 1fr}.item.ch{grid-template-columns:20px 14px 1fr auto;gap:6px;padding:0 5px}.item svg{width:14px}#graphs{padding:4px 6px 8px}.panel:has(>#over){padding:8px 8px 4px 2px}.seg button{padding:0 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -105,6 +111,7 @@ body.drop{outline:3px solid var(--act);outline-offset:-3px}
   <span class="opts">
     <label>Pressure <select id="press"><option value="psi">psi</option><option value="bar">bar</option></select></label>
     <label>Temperature <select id="temp"><option value="F">°F</option><option value="C">°C</option></select></label>
+    <label>Speed <select id="speed"><option value="mph">mph</option><option value="kmh">km/h</option></select></label>
   </span>
 </div>
 <p id="err" role="alert"></p>
@@ -114,7 +121,7 @@ body.drop{outline:3px solid var(--act);outline-offset:-3px}
   <div class="panel"><svg id="over" role="img" aria-label="Boost over the whole log, split into runs. Pick a run here or in the table below."></svg></div>
   <div id="sumrow">
     <section class="panel" aria-labelledby="h-runs">
-      <div class="cap"><h2 id="h-runs">Runs</h2><span><label for="from">Speed split</label> <input type="number" id="from" min="0" max="250" step="5" inputmode="numeric"> <label for="to">to</label> <input type="number" id="to" min="5" max="250" step="5" inputmode="numeric"> mph</span></div>
+      <div class="cap"><h2 id="h-runs">Runs</h2><span><label for="from">Speed split</label> <input type="number" id="from" min="0" max="400" step="5" inputmode="numeric"> <label for="to">to</label> <input type="number" id="to" min="5" max="400" step="5" inputmode="numeric"> <span id="spu">mph</span></span></div>
       <div class="scroll"><table id="runs"><thead></thead><tbody></tbody></table></div>
     </section>
     <section class="panel" aria-labelledby="h-notes"><div class="cap"><h2 id="h-notes">Log check</h2></div><ul id="notes"></ul></section>
@@ -140,7 +147,7 @@ body.drop{outline:3px solid var(--act);outline-offset:-3px}
       <li>AFR and timing figures only count samples at 10 psi (0.7 bar) or more with the pedal down.</li>
       <li>The Ign_2 to Ign_6 columns hold small timing corrections in some logs and each cylinder's full timing in others. If they sit close to the main timing value, they are shown as timing by cylinder.</li>
       <li>High-pressure fuel is approximate. The JB4 logs a small number, and N54 guides put one unit at about 150 psi (10 bar). That scale is used for every car here but is not confirmed for newer engines. Raw values show the logged number.</li>
-      <li>The log is taken to be in psi, °F and mph. Switching to bar or °C converts the timeline, table, notes and graphs. Raw values and stored settings stay as the JB4 wrote them.</li>
+      <li>The log is taken to be in psi, °F and mph. Switching to bar, °C or km/h converts the timeline, table, split times, notes and graphs. Raw values and stored settings stay as the JB4 wrote them.</li>
       <li>If throttle, AFR, timing, load and fuel pressure all stand still while the engine revs through a pull, those channels are treated as not updating and left out.</li>
       <li>The split time is good to about one sample either way.</li>
     </ul></details>
@@ -263,8 +270,9 @@ function stats(r){
     s.afr=median(on.map(i=>val(r,'AFR',i)).filter(v=>!isNaN(v)));
     s.cor=-1;for(const c of igns())for(const i of on){const v=val(r,c,i);if(v>s.cor){s.cor=v;s.corC=c}}if(s.cor<0)s.cor=NaN;
     if(L.cyl){s.cor=median(igns().flatMap(c=>on.map(i=>val(r,c,i))).filter(v=>!isNaN(v)));s.corC=''}
-    const V=L.cols.Speed||L.cols['GPS Speed'];
-    if(V){let i=a;while(i<=b&&V[i]<ui.from)i++;let j=i;while(j<=b&&V[j]<ui.to)j++;if(j<=b&&i<j&&(V[i]-ui.from<=1))s.split=T[j]-T[i]}
+    const V=L.cols.Speed||L.cols['GPS Speed'],k=size('Speed');
+    // The moment a speed is reached, worked out between the two samples around it. A hole in the data there gives no time.
+    if(V){const at=v=>{let i=a;while(i<=b&&V[i]*k<v)i++;if(i>b)return NaN;if(i===a)return V[a]*k-v<=k?T[a]:NaN;return T[i]-T[i-1]>5*L.dt?NaN:T[i-1]+(v/k-V[i-1])/(V[i]-V[i-1])*(T[i]-T[i-1])};s.split=at(ui.to)-at(ui.from)}
     s.gap=0;for(let i=a+1;i<=b;i++)s.gap=Math.max(s.gap,T[i]-T[i-1]);if(s.gap<5*L.dt)s.gap=0;
     // Best single sweep up the rev range, for the by-RPM view.
     const R=L.cols.RPM;let p=a,top=R[a],best=[a,a,-1];for(let i=a;i<=b+1;i++){if(i>b||R[i]<top-150){if(top-R[p]>best[2])best=[p,i-1,top-R[p]];p=i;top=R[i]}else top=Math.max(top,R[i])}
@@ -274,12 +282,12 @@ function stats(r){
 }
 
 /* ---------- units ---------- */
-// The log holds psi (high-side fuel in steps of about 10 bar) and °F. Values are converted only when shown.
-const BAR=.0689476, KIND={Boost:'p','ECU Boost':'p',Boost2:'p',Target:'p','ECU Target':'p','FuelP Low':'p','FuelP High':'hp',IAT:'t','Oil Temp':'t','Water Temp':'t','Trans Temp':'t'};
-const bar=()=>ui.press==='bar', cel=()=>ui.temp==='C', pu=()=>bar()?'bar':'psi', tu=()=>cel()?'°C':'°F';
-const size=c=>({p:bar()?BAR:1,hp:bar()?10:145,t:cel()?5/9:1})[KIND[c]]||1; // how big one logged unit is once shown
+// The log holds psi (high-side fuel in steps of about 10 bar), °F and mph. Values are converted only when shown.
+const BAR=.0689476, KIND={Boost:'p','ECU Boost':'p',Boost2:'p',Target:'p','ECU Target':'p','FuelP Low':'p','FuelP High':'hp',IAT:'t','Oil Temp':'t','Water Temp':'t','Trans Temp':'t',Speed:'s','GPS Speed':'s'};
+const bar=()=>ui.press==='bar', cel=()=>ui.temp==='C', pu=()=>bar()?'bar':'psi', tu=()=>cel()?'°C':'°F', KMH=1.609344, kmh=()=>ui.speed==='kmh', su=()=>kmh()?'km/h':'mph';
+const size=c=>({p:bar()?BAR:1,hp:bar()?10:145,t:cel()?5/9:1,s:kmh()?KMH:1})[KIND[c]]||1; // how big one logged unit is once shown
 const conv=(c,v)=>KIND[c]==='t'&&cel()?(v-32)*5/9:v*size(c);
-const unitOf=(c,other)=>({p:pu(),hp:bar()?'bar approx.':'psi approx.',t:tu()})[KIND[c]]||other;
+const unitOf=(c,other)=>({p:pu(),hp:bar()?'bar approx.':'psi approx.',t:tu(),s:su()})[KIND[c]]||other;
 const show=(c,v)=>{const k=KIND[c];return isNaN(v)?'–':k==='p'?v.toFixed(bar()?2:1):k==='hp'?(Math.round(v/10)*10).toLocaleString('en-US'):k?v.toFixed(0):v%1||/^(AFR|Timing|Ign)/.test(c)?v.toFixed(1):v.toLocaleString('en-US')};
 const psi=v=>show('Boost',conv('Boost',v));
 
@@ -304,7 +312,7 @@ const MAIN=['Boost','Target','RPM','Pedal','Throttle','WGDC','AFR','Timing'];
 const LABEL={Boost:'Boost',Target:'Target',RPM:'RPM',WGDC:'Wastegate duty'};
 const chans=p=>(p.ch==='ign'?igns():p.ch).filter(c=>L.names.includes(c));
 
-let L,ui=Object.assign({press:'psi',temp:'F',view:'stack',mode:'pull',oneMode:'pull',one:MAIN,axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
+let L,ui=Object.assign({press:'psi',temp:'F',speed:'mph',view:'stack',mode:'pull',oneMode:'pull',one:MAIN,axis:'time',show:START,extra:[],hide:[],unit:'auto'},store.get('ui')),sel=[],slot={},S={},zoom=null,drawn=[];
 let last=0,hot=null;
 const single=()=>ui.view==='one', scope=()=>single()?ui.oneMode:ui.mode, whole=()=>single()&&ui.oneMode==='log', ax=()=>whole()?'time':ui.axis;
 // Several runs on one graph sit side by side: each part is shifted by its own offset. One run needs no layout.
@@ -319,14 +327,20 @@ const save=()=>store.set('ui',{...ui,from:undefined,to:undefined});
 const one=()=>sel.length===1, run=id=>L.runs[id-1];
 const n1=(v,d=1)=>isNaN(v)||!isFinite(v)?'–':v.toFixed(d), n0=v=>n1(v,0);
 
+// The split range is kept in the unit on screen. Unless one was typed in, use the widest range that most pulls cover.
+let ownSplit=false;
+function pickSplit(){
+  const V=L.cols.Speed,m=size('Speed'),min=kmh()?30:20,end=kmh()?320:200;let best=0;[ui.from,ui.to]=kmh()?[100,130]:[60,80];
+  if(V)for(let f=0;f<end;f+=10)for(let g=f+min;g<=end;g+=10){const k=L.runs.filter(r=>r.p&&V[r.p[0]]*m<=f&&Math.max(...V.slice(r.p[0],r.p[1]+1))*m>=g).length;if(k*k*(g-f)>best){best=k*k*(g-f);ui.from=f;ui.to=g}}
+}
+function showSplit(){$('from').value=ui.from;$('to').value=ui.to;$('spu').textContent=su()}
 function load(name,text,keep){
   const N=parse(name,text,ui.unit);L=N;zoom=null;
   Object.assign(PANELS.find(p=>p.id==='cor'),L.cyl?{name:'Timing by cylinder',unit:'degrees of advance'}:{name:'Timing corrections',unit:'degrees, by cylinder channel'});
-  if(!keep){ // widest speed range that most pulls cover
-    let best=0;const V=L.cols.Speed;ui.from=60;ui.to=80;
-    if(V)for(let f=0;f<200;f+=10)for(let g=f+20;g<=200;g+=10){const k=L.runs.filter(r=>r.p&&V[r.p[0]]<=f&&Math.max(...V.slice(r.p[0],r.p[1]+1))>=g).length;if(k*k*(g-f)>best){best=k*k*(g-f);ui.from=f;ui.to=g}}
+  if(!keep){
+    ownSplit=false;pickSplit();
     const full=L.runs.filter(r=>r.p&&!r.stale.size&&stats(r).ped>=95),pick=full.at(-1)||L.runs.find(r=>r.p)||L.runs[0];sel=[];slot={};toggle(pick.id);
-    $('from').value=ui.from;$('to').value=ui.to;
+    showSplit();
   }
   all();
 }
@@ -350,23 +364,23 @@ function head(){
 }
 function overview(){
   const svg=$('over'),W=svg.clientWidth,H=svg.clientHeight,bc=L.cols.Boost?'Boost':'RPM',B=L.cols[bc].map(v=>conv(bc,v)),un=unitOf(bc,'rpm'),step=un==='bar'?1:10;
-  const gap=W<600?3:5,x0=46,len=L.runs.map(r=>Math.max(L.t[r.b]-L.t[r.a],.5)),tot=len.reduce((a,b)=>a+b),k=(W-x0-gap*(len.length-1))/tot;
+  const gap=W<600?3:7,x0=46,len=L.runs.map(r=>Math.max(L.t[r.b]-L.t[r.a],.5)),tot=len.reduce((a,b)=>a+b),k=(W-x0-gap*(len.length-1))/tot;
   const top=Math.max(step,Math.ceil(Math.max(...B.filter(v=>!isNaN(v)))/step)*step),y=v=>H-20-(H-34)*Math.max(0,v)/top;
   let x=x0,h='';
   L.runs.forEach((r,i)=>{const w=len[i]*k,on=sel.includes(r.id),c=on?(one()?'var(--s0)':hue(r.id)):'var(--dim)';let d='';
     for(let j=r.a;j<=r.b;j++)if(!isNaN(B[j]))d+=(d?'L':'M')+(x+(L.t[j]-L.t[r.a])*k).toFixed(1)+' '+y(B[j]).toFixed(1);
-    h+=`<g><title>Run ${r.id}</title><rect class="bed" x="${x}" y="3" width="${w}" height="${H-22}" fill="${on?'var(--pick)':'var(--bg)'}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>
+    h+=`<g><title>Run ${r.id}</title><rect class="bed" x="${x}" y="3" width="${w}" height="${H-22}" fill="${on?'var(--pick)':'var(--soft)'}" rx="7" stroke="${on?'var(--act)':'none'}"/>${d?`<path d="${d}L${(x+(L.t[r.b]-L.t[r.a])*k).toFixed(1)} ${y(0)}L${x.toFixed(1)} ${y(0)}Z" fill="${c}" opacity=".13"/>`:''}<path d="${d}" fill="none" stroke="${c}" stroke-width="1.75" stroke-linejoin="round"/>
     <text x="${x+w/2}" y="${H-5}" text-anchor="middle" class="${on?'strong':''}">${w>52?'Run '+r.id:r.id}</text><rect class="hit" data-id="${r.id}" x="${x-gap/2}" y="0" width="${w+gap}" height="${H}"/></g>`;x+=w+gap});
   for(const v of[0,top])h+=`<text x="${x0-7}" y="${y(v)+4}" text-anchor="end">${v||''}${v?' '+un:'0'}</text>`;
   svg.innerHTML=h;
 }
 function table(){
   const b=L.runs.map(r=>S[r.id].split).filter(v=>v>0),fast=Math.min(...b);
-  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, mph</th><th>RPM</th><th>Peak boost, ${pu()}</th><th>Typical AFR</th><th>${L.cyl?'Typical timing':'Max timing corr.'}</th><th>Intake air, ${tu()}</th><th>${ui.from}–${ui.to} mph</th></tr>`;
+  $('runs').tHead.innerHTML=`<tr><th class="l">Run</th><th class="l">Pull</th><th>Speed, ${su()}</th><th>RPM</th><th>Peak boost, ${pu()}</th><th>Typical AFR</th><th>${L.cyl?'Typical timing':'Max timing corr.'}</th><th>Intake air, ${tu()}</th><th>${ui.from}–${ui.to} ${su()}</th></tr>`;
   const ab=(p)=>isNaN(p[0]??NaN)?'–':`${n0(p[0])} to ${n0(p[1])}`;
   $('runs').tBodies[0].innerHTML=L.runs.map(r=>{const s=S[r.id],on=sel.includes(r.id),m=isNaN(s.map)?'':'Map '+s.map;
     return `<tr data-id="${r.id}" class="${on?'on':''}"><td class="l"><div class="name"><label><input type="checkbox" id="c${r.id}" aria-label="Compare run ${r.id}" ${on?'checked':''}></label>${on&&!one()?`<i class="k" style="background:${hue(r.id)}"></i>`:''}<button>Run ${r.id}</button><span class="none">${m}</span></div></td>
-    <td class="l">${r.p?`${n1(s.dur)} s${s.ped>=95?', full pedal':`, ${n0(s.ped)}% pedal`}`:'<span class="none">No pull</span>'}</td><td>${ab(s.spd)}</td><td>${ab(s.rpm)}</td>
+    <td class="l">${r.p?`${n1(s.dur)} s${s.ped>=95?', full pedal':`, ${n0(s.ped)}% pedal`}`:'<span class="none">No pull</span>'}</td><td>${ab(s.spd.map(v=>conv('Speed',v)))}</td><td>${ab(s.rpm)}</td>
     <td>${psi(s.boost)}${s.after>s.boost+.5?`<small>(${psi(s.after)} after lift)</small>`:''}</td><td>${n1(s.afr??NaN)}</td><td>${isNaN(s.cor??NaN)?'–':`${n1(s.cor)}°<small>${esc(s.corC)}</small>`}</td><td>${ab((s.iat||[]).map(v=>conv('IAT',v)))}</td><td>${s.split?`<span style="${s.split===fast&&b.length>1?'font-weight:700':''}">${n1(s.split)} s</span>`:'–'}</td></tr>`}).join('');
 }
 const safety=()=>parseFloat(L.meta.find(([k])=>bare(k)==='boostsafety'||bare(k)==='boostfailsafepsi')?.[1])||0;
@@ -443,10 +457,11 @@ function draw(o){
   const xt=ticks(x0,x1,W<600?4:10);xt.forEach((v,k)=>{h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${MT}" y2="${H-MB}" stroke="var(--grid)"/>`;if(X(v)<W-MR-10||k<xt.length-1)h+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${ui.axis==='rpm'?v.toLocaleString('en-US'):v+(k===xt.length-1?' s':'')}</text>`});
   if(ui.axis==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${MT}" y2="${H-MB}" stroke="var(--dim)"/>`;
   if(lim&&lim<=hi)h+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-dasharray="6 4"/><text class="strong" x="${ML+6}" y="${Y(lim)+13}">BoostSafety ${bar()?psi(safety()):lim}</text>`;
-  h+=`<rect x="${ML}" y="${MT}" width="${W-ML-MR}" height="${H-MB-MT}" fill="none" stroke="var(--line)"/><g clip-path="url(#cl-${esc(p.id)})">`;
+  h+=`<rect x="${ML}" y="${MT}" width="${W-ML-MR}" height="${H-MB-MT}" fill="none" stroke="var(--grid)"/><g clip-path="url(#cl-${esc(p.id)})">`;
   for(const s of S1){let d='',up=1,lone='';s.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
       if(k&&L.t[s.i[k]]-L.t[s.i[k-1]]>5*L.dt)up=1;
       if(p.step&&!up)d+='H'+X(s.x[k]).toFixed(1);d+=(up?'M':'L')+X(s.x[k]).toFixed(1)+' '+Y(v).toFixed(1);up=0});
+    if(p.safe&&one()&&s===S1[0])h+=`<path d="${d.split('M').filter(Boolean).map(g=>{const q=g.split('L');return`M${g}L${q.at(-1).split(' ')[0]} ${Y(0)}L${q[0].split(' ')[0]} ${Y(0)}Z`}).join('')}" fill="${s.color}" opacity=".09"/>`;
     h+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`}
   h+='</g>';
   // Label the highest point of the main line.
@@ -472,7 +487,7 @@ function oneGraph(){
     +(ax()==='rpm'?'':'<svg id="nav" tabindex="0" role="img" aria-label="Zoom window. Left and right arrow keys move it, up and down make it narrower or wider."></svg>')
 ;
   const list1=document.createElement('div');list1.innerHTML='<div class="sets"><button data-set="main">Main</button><button data-set="all">All</button><button data-set="none">None</button></div><div class="list">'
-    +s.map(q=>`<label class="item ch" data-k="${esc(q.key)}" data-c="${esc(q.c)}"><input type="checkbox" ${ui.one.includes(q.c)?'checked':''}><svg viewBox="0 0 22 6" aria-hidden="true"><path d="M0 3H22" stroke="${q.color}" stroke-width="2.5" stroke-dasharray="${q.dash}"/></svg><span>${esc(q.name)} <small>${esc(unitOf(q.c,UNIT1[q.c]||(/^Ign_/.test(q.c)?'°':'')))}</small></span><output></output></label>`).join('')+'</div>';
+    +s.map(q=>`<label class="item ch" style="--c:${q.color}" data-k="${esc(q.key)}" data-c="${esc(q.c)}"><input type="checkbox" ${ui.one.includes(q.c)?'checked':''}><svg viewBox="0 0 22 6" aria-hidden="true"><path d="M0 3H22" stroke="${q.color}" stroke-width="2.5" stroke-dasharray="${q.dash}"/></svg><span>${esc(q.name)} <small>${esc(unitOf(q.c,UNIT1[q.c]||(/^Ign_/.test(q.c)?'°':'')))}</small></span><output></output></label>`).join('')+'</div>';
   $('side').append(list1);
   $('graphs').append(f);
   const o={f:$('work'),svg:f.querySelector('svg'),s,span,own,lay,draw:drawOne,nav:f.querySelector('#nav')};drawn=[o];drawOne(o);
@@ -498,7 +513,7 @@ function drawOne(o){
     if(side){const z=r.t0+q.off;for(const v of ticks(a-z,b-z,Math.max(1,Math.round(w/75))))h+=`<line x1="${X(v+z)}" x2="${X(v+z)}" y1="${T}" y2="${H-MB}" stroke="var(--${v?'grid':'dim'})"/>`+(X(v+z)<X(b)-8||b===x1?`<text x="${X(v+z)}" y="${H-5}" text-anchor="middle">${v}</text>`:'')}
     h+=`<rect x="${X(a)}" y="${T-4}" width="${w}" height="${H-MB-T+4}" fill="none" stroke="var(--line)"/>`+(w>14?`<text class="strong" x="${(X(a)+X(b))/2}" y="${T-9}" text-anchor="middle">${w>48?'Run '+r.id:r.id}</text>`:'')}
   else if(ax()==='time'&&x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H-MB}" stroke="var(--dim)"/>`;
-  h+=`<rect x="${ML}" y="${T}" width="${W-ML-MR}" height="${H-MB-T}" fill="none" stroke="var(--line)"/><g clip-path="url(#cl-one)">`;
+  h+=`<rect x="${ML}" y="${T}" width="${W-ML-MR}" height="${H-MB-T}" fill="none" stroke="var(--grid)"/><g clip-path="url(#cl-one)">`;
   for(const q of on.filter(q=>q!==lead).concat(lead||[])){let d='',up=1;q.y.forEach((v,k)=>{if(isNaN(v)){up=1;return}
       if(k&&(L.t[q.i[k]]-L.t[q.i[k-1]]>5*L.dt||o.own[q.i[k]]!==o.own[q.i[k-1]]))up=1;
       d+=(up?'M':'L')+X(q.x[k]).toFixed(1)+' '+o.Yc(q.c,v).toFixed(1);up=0});
@@ -513,8 +528,8 @@ const ends=o=>[o.s[0].x[0],o.s[0].x.at(-1)];
 function drawNav(o){
   const n=o.nav,W=n.clientWidth||600,H=44,[a,b]=ends(o),X=v=>ML+(v-a)/(b-a)*(W-ML-MR),q=o.s.find(k=>k.c==='Boost')||o.s[0],[lo,hi]=o.span[family(q.c)],[x0,x1]=domain(),p=Math.max(ML,X(x0)),e=Math.min(W-MR,X(x1));let d='',up=1;
   q.y.forEach((v,k)=>{if(isNaN(v)||k&&o.own[q.i[k]]!==o.own[q.i[k-1]])up=1;if(!isNaN(v)){d+=(up?'M':'L')+X(q.x[k]).toFixed(1)+' '+(H-6-(v-lo)/(hi-lo)*(H-14)).toFixed(1);up=0}});
-  const grip=x=>`<rect x="${x-5}" y="11" width="8" height="22" rx="1" fill="var(--ink)" style="cursor:ew-resize"/>`;
-  n.innerHTML=`<rect x="${ML}" width="${W-ML-MR}" height="${H}" fill="var(--chrome)"/><path d="${d}" fill="none" stroke="var(--dim)" stroke-width="1.5"/><rect x="${p}" y="1" width="${Math.max(2,e-p)}" height="${H-2}" fill="var(--ink)" fill-opacity=".08" stroke="var(--dim)"/>${grip(p)}${grip(e)}`;
+  const grip=x=>`<rect x="${x-4}" y="11" width="8" height="22" rx="4" fill="var(--act)" stroke="var(--bg)" stroke-width="1.5" style="cursor:ew-resize"/>`;
+  n.innerHTML=`<rect x="${ML}" width="${W-ML-MR}" height="${H}" rx="7" fill="var(--soft)"/><path d="${d}" fill="none" stroke="var(--dim)" stroke-width="1.5"/><rect x="${p}" y="1" width="${Math.max(2,e-p)}" height="${H-2}" rx="7" fill="var(--act)" fill-opacity=".1" stroke="var(--act)" stroke-opacity=".55"/>${grip(p)}${grip(e)}`;
 }
 function slider(o){
   const n=o.nav,at=e=>{const [a,b]=ends(o),W=n.clientWidth;return a+(e.clientX-n.getBoundingClientRect().left-ML)/(W-ML-MR)*(b-a)};let g=null;
@@ -590,8 +605,10 @@ $('mode').onclick=e=>{const v=e.target.dataset.v;if(v){ui[single()?'oneMode':'mo
 $('axis').onclick=e=>{const v=e.target.dataset.v;if(v){ui.axis=v;zoom=null;save();graphs()}};
 $('reset').onclick=()=>{zoom=null;redraw()};
 $('side').addEventListener('change',e=>{const {p,x}=e.target.dataset;if(e.target.id==='more'){if(!e.target.value)return;ui.extra=[...ui.extra,e.target.value]}else if(p)ui.show=ui.show.includes(p)?ui.show.filter(k=>k!==p):[...ui.show,p];else if(x)ui.extra=ui.extra.filter(c=>c!==x);else return;save();graphs()});
-for(const k of['from','to'])$(k).addEventListener('input',()=>{const a=+$('from').value,b=+$('to').value;if(b>a&&a>=0){ui.from=a;ui.to=b;L.runs.forEach(r=>S[r.id]=stats(r));table()}});
-for(const g of['press','temp']){$(g).value=ui[g];$(g).onchange=e=>{ui[g]=e.target.value;save();if(!L)return;const z=zoom;overview();table();graphs();if(z){zoom=z;redraw()}}}
+for(const k of['from','to'])$(k).addEventListener('input',()=>{const a=+$('from').value,b=+$('to').value;if(b>a&&a>=0){ownSplit=true;ui.from=a;ui.to=b;L.runs.forEach(r=>S[r.id]=stats(r));table()}});
+for(const g of['press','temp','speed']){$(g).value=ui[g];$(g).onchange=e=>{ui[g]=e.target.value;save();if(!L)return;const z=zoom;
+  if(g==='speed'){if(ownSplit){const q=kmh()?KMH:1/KMH;ui.from=Math.round(ui.from*q/5)*5;ui.to=Math.round(ui.to*q/5)*5}else pickSplit();showSplit();L.runs.forEach(r=>S[r.id]=stats(r))}
+  overview();table();graphs();if(z){zoom=z;redraw()}}}
 $('unit').onchange=e=>{ui.unit=e.target.value;save();reopen(true)};
 $('d-rows').addEventListener('toggle',e=>{if(e.target.open)rows()});
 $('copy').onclick=async()=>{const r=run(sel[0]),o=['time_s,'+L.names.join(',')];for(let i=r.a;i<=r.b;i++)o.push([n1(L.t[i]-r.t0,2),...L.names.map(c=>isNaN(L.cols[c][i])?'':L.cols[c][i])].join(','));

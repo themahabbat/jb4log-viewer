@@ -12,7 +12,7 @@ Open `index.html` in a browser and drop in a log.
 - Overlay up to 6 runs, by time or by RPM
 - One-graph view with every channel laid over the others, for the runs you tick or the whole log, with each line switched on or off
 - Flags boost over target or over the BoostSafety setting, gaps in the data, and channels that stopped updating
-- Switch between psi and bar, and between °F and °C
+- Switch between psi and bar, °F and °C, and mph and km/h
 - Works with logs from the JB4 Pro and from earlier JB4s (tested on N54 and S58 logs from 2015 to 2025)
 - A box beside the mouse shows every visible value at that moment
 - Raw values table and the JB4 settings stored in the log
